@@ -231,6 +231,8 @@ WMI-событий). `Program.cs`: single-instance mutex (вторая копи�
   через powrprof.dll), `TouchpadControl`/`TouchscreenControl` (вкл/выкл через
   SetupAPI/CfgMgr32 — отключается родительский узел I2C HID, без PERSIST; общая механика в
   базовом `HidNodeToggle`, разница лишь в HID-коллекции: тачпад U:0005, экран U:0004;
+  виртуальные коллекции (`VHF\`/`ROOT\`/`SWD\`, Virtual HID Framework) пропускаются — у VHF бывает
+  тот же признак тачскрина, а узел не гасится, issue #115; гасить можно только `IsSafeTarget`;
   `HidNodeToggle.Restart` — перезапуск узла, чтобы драйвер перечитал настройки без перезахода
   в сеанс), `TouchpadDeadZone` (мёртвая зона у нижнего края: штатная curtain-зона PTP
   `SuperCurtainBottom` в HKLM, himetric = мм × 100; гасит НАЧАЛО касания, нажатие в зоне

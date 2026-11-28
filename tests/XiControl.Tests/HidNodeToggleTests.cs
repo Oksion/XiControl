@@ -27,6 +27,35 @@ public sealed class HidNodeToggleTests
     public void HidAndAcpiNodes_AreAllowed(string id) =>
         HidNodeToggle.IsBusOrController(id).Should().BeFalse();
 
+    // ---- issue #115: виртуальный HID вместо встроенного тачскрина ----
+
+    [Theory]
+    [InlineData(@"VHF\HID_DEVICE_SYSTEM_VHF\8&28722F5E&0&{8EA95308-D969-51F7-86E5-5236AAE39A78}")] // родитель из отчёта
+    [InlineData(@"HID\HID_DEVICE_SYSTEM_VHF&COL04\9&21603D61&0&0003")] // сама VHF-коллекция тачскрина
+    [InlineData(@"HID\HID_DEVICE_SYSTEM_VHF\9&21603D61&0&0000")]       // VHF без &COL
+    [InlineData(@"ROOT\VMULTI\0000")]                                  // программный HID-драйвер
+    [InlineData(@"SWD\MMDEVAPI\{0.0.0.00000000}")]                     // SoftwareDevice
+    [InlineData(@"vhf\hid_device_system_vhf\1")]                       // регистр не важен
+    public void VirtualNodes_AreRecognized(string id) =>
+        HidNodeToggle.IsVirtual(id).Should().BeTrue();
+
+    [Theory]
+    [InlineData(@"HID\VEN_8086&DEV_E448&SUBSYS_24241D72&REV_01&COL01\4&A5F9D16&0&0000")] // встроенный тачскрин TM2424
+    [InlineData(@"PCI\VEN_8086&DEV_E448&SUBSYS_24241D72&REV_01\3&11583659&0&80")]
+    [InlineData(@"ACPI\GXTP7867\4&1B62E6C9&0")]
+    [InlineData("")]
+    public void PhysicalNodes_AreNotVirtual(string id) =>
+        HidNodeToggle.IsVirtual(id).Should().BeFalse();
+
+    [Theory]
+    [InlineData(@"HID\VEN_8086&DEV_E448&SUBSYS_24241D72&REV_01&COL01\4&A5F9D16&0&0000", true)] // коллекция под THC
+    [InlineData(@"ACPI\BLTP7853\4&2C8959B&0", true)]                                         // родитель тачпада
+    [InlineData(@"PCI\VEN_8086&DEV_E448", false)]                                            // контроллер — нельзя
+    [InlineData(@"VHF\HID_DEVICE_SYSTEM_VHF\8&28722F5E&0&{8EA95308}", false)]                // сохранённый v0.20.0 ID из #115
+    [InlineData("", false)]
+    public void SafeTarget_ExcludesControllerAndVirtual(string id, bool safe) =>
+        HidNodeToggle.IsSafeTarget(id).Should().Be(safe);
+
     // ---- XIC-53: что делать с устройством на старте (issue #39) ----
 
     [Theory]
