@@ -118,6 +118,8 @@ public sealed class AppController
         _autoStart = _cfg.AutoStart;
         Task.Run(() =>
         {
+            // до IsEnabled: задача на учётку процесса (защита администратора, до XIC-111) не считается
+            Safe(() => { AutoStart.AdoptStrayTask(); return true; }, true);
             _autoStart = Safe(AutoStart.IsEnabled, _cfg.AutoStart);
             // самопочинка: после обновления/переноса exe задача указывает на пропавший путь
             // и молча не стартует — пересоздаём на текущий exe

@@ -42,9 +42,9 @@ public static class AppPaths
     public static string? ExeDir =>
         Environment.ProcessPath is { } p ? Path.GetDirectoryName(p) : null;
 
-    /// <summary>Стандартный каталог данных пользователя.</summary>
-    public static string AppDataDir => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "XiControl");
+    /// <summary>Стандартный каталог данных пользователя — владельца сеанса, а не учётки процесса:
+    /// при «Защите администратора» это разные люди и разные профили (XIC-111, <see cref="SessionUser"/>).</summary>
+    public static string AppDataDir => Path.Combine(SessionUser.Current.AppData, "XiControl");
 
     /// <summary>Результат выбора каталога.</summary>
     public readonly record struct Resolution(string Dir, bool Portable, string? FallbackReason);
