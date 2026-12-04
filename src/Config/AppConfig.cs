@@ -94,6 +94,14 @@ public sealed class AppConfig
     /// </summary>
     public bool TravelMode { get; set; } = false;
 
+    /// <summary>
+    /// До скольких % заряжает «В дорогу» (XIC-113, issue #117): 100 либо пресет выше порога
+    /// «беречь» (с «беречь 60%» можно взять в дорогу 80%, не насилуя батарею полным зарядом).
+    /// Дефолт 100 = прежнее поведение, старые config.json мигрируются сами. Невалидное или не
+    /// выше порога «беречь» значение гасится к 100 на месте — см. <see cref="TravelPercent"/>.
+    /// </summary>
+    public int TravelLimitPercent { get; set; } = 100;
+
     /// <summary>Проигрывать джингл при достижении 100% в режиме «В дорогу».</summary>
     public bool TravelSound { get; set; } = true;
 
@@ -703,6 +711,22 @@ public sealed class AppConfig
     /// к поддержанному пресету (неизвестное значение → дефолт 80).</summary>
     public int CarePercent() =>
         Mifs.ChargeCodeForPercent(CareLimitPercent) is null ? Mifs.ChargeThresholdPercent : CareLimitPercent;
+
+    /// <summary>Валидная цель «В дорогу», %: <see cref="TravelLimitPercent"/>, если прошивка такой
+    /// уровень знает и он выше порога «беречь», иначе 100 (порог «беречь» мог вырасти после выбора).</summary>
+    public int TravelPercent() => IsTravelChoice(TravelLimitPercent, CarePercent()) ? TravelLimitPercent : 100;
+
+    /// <summary>Какой порог положено держать прошивке: «В дорогу» → его цель, «беречь» → X%, иначе 100.</summary>
+    public int ChargeTargetPercent() =>
+        !ChargeCare ? 100 : TravelMode ? TravelPercent() : CarePercent();
+
+    /// <summary>Варианты «В дорогу» при пороге «беречь» <paramref name="care"/>: 100 и пресеты выше него, по убыванию.</summary>
+    public static int[] TravelChoices(int care) =>
+        [100, .. Mifs.ChargeCarePresets.Where(p => p > care).OrderByDescending(p => p)];
+
+    /// <summary>Годится ли <paramref name="percent"/> целью «В дорогу» при пороге «беречь» <paramref name="care"/>.</summary>
+    public static bool IsTravelChoice(int percent, int care) =>
+        percent == 100 || (Mifs.ChargeCodeForPercent(percent) is not null && percent > care);
 
     /// <summary>
     /// Перенос старых тумблеров видимости (EcoMode/FullSpeedMode) в <see cref="HiddenModes"/>.

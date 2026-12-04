@@ -87,6 +87,25 @@ public sealed class BatteryTab : SettingsPane
         }
 
         ui.AddGroup(this, "settings.battery.travel");
+        // Цель «В дорогу» (XIC-113): 100% или пресет выше порога «беречь». Набор зависит от порога —
+        // смена порога выше и так пересобирает вкладку (rebuild), отдельной подписки не нужно
+        int[] trips = AppConfig.TravelChoices(cfg.CarePercent());
+        int TripIndex() => Math.Max(0, Array.IndexOf(trips, cfg.TravelPercent()));
+        bool tripReverting = false;
+        ComboBox trip = null!;
+        trip = ui.Combo([.. trips.Select(p => $"{p}%")], TripIndex(), i =>
+        {
+            if (tripReverting) return;
+            act.SetTravelLimit(trips[i]);
+            if (trip.SelectedIndex != TripIndex())   // прошивка отвергла уровень — вернуть фактический
+            {
+                tripReverting = true;
+                trip.SelectedIndex = TripIndex();
+                tripReverting = false;
+            }
+        }, ui.Sc(120));
+        trip.Enabled = trips.Length > 1;   // «беречь 80%» — выше только 100, выбирать не из чего
+        ui.AddRow(this, "settings.travel.limit", "settings.travel.limit.desc", trip);
         ui.AddRow(this, "settings.travel.sound", "settings.travel.sound.desc",
             ui.Toggle(cfg.TravelSound, on => { cfg.TravelSound = on; cfg.Save(); }));
 

@@ -792,4 +792,90 @@ public sealed class AppControllerTests
         _cfg.RefreshRateFeature.Should().BeFalse();
         _cfg.AutoRefreshRate.Should().BeFalse("скрытая фича не должна оставлять авто-герцовку взведённой");
     }
+
+    // ---- Цель «В дорогу» (XIC-113) ----
+
+    [Fact]
+    public void SetTravel_On_UsesTravelTarget()
+    {
+        _cfg.ChargeCare = true;
+        _cfg.CareLimitPercent = 60;
+        _cfg.TravelLimitPercent = 80;
+
+        _c.SetTravel(true);
+
+        _mifs.ChargeLimitCalls.Should().Equal(80);
+        _cfg.TravelMode.Should().BeTrue();
+    }
+
+    [Fact]
+    public void SetTravelLimit_WhileTravelOff_OnlyRemembers()
+    {
+        _cfg.ChargeCare = true;
+        _cfg.CareLimitPercent = 60;
+
+        _c.SetTravelLimit(70);
+
+        _cfg.TravelLimitPercent.Should().Be(70);
+        _mifs.ChargeLimitCalls.Should().BeEmpty("режим не активен — прошивку не трогаем");
+        _events.Should().BeEmpty("смена цели в настройках — не повод для OSD «защита включена»");
+    }
+
+    [Fact]
+    public void SetTravelLimit_WhileTravelOn_AppliesToFirmware()
+    {
+        _cfg.ChargeCare = true;
+        _cfg.TravelMode = true;
+        _cfg.CareLimitPercent = 60;
+
+        _c.SetTravelLimit(80);
+
+        _mifs.ChargeLimitCalls.Should().Equal(80);
+        _cfg.TravelLimitPercent.Should().Be(80);
+    }
+
+    [Fact]
+    public void SetTravelLimit_FirmwareRejects_KeepsOldTarget()
+    {
+        _cfg.ChargeCare = true;
+        _cfg.TravelMode = true;
+        _cfg.CareLimitPercent = 50;
+        _mifs.SetChargeLimitResult = false;
+        bool failed = false;
+        _c.FirmwareFailed = () => failed = true;
+
+        _c.SetTravelLimit(70);
+
+        _cfg.TravelLimitPercent.Should().Be(100);
+        failed.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(60)]   // не выше порога «беречь»
+    [InlineData(90)]   // уровня нет в наборе прошивки
+    public void SetTravelLimit_InvalidChoice_Ignored(int percent)
+    {
+        _cfg.ChargeCare = true;
+        _cfg.CareLimitPercent = 60;
+
+        _c.SetTravelLimit(percent);
+
+        _cfg.TravelLimitPercent.Should().Be(100);
+        _mifs.ChargeLimitCalls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SetCareLimit_AboveTravelTarget_WhileTravelOn_RaisesFirmwareTo100()
+    {
+        _cfg.ChargeCare = true;
+        _cfg.TravelMode = true;
+        _cfg.CareLimitPercent = 60;
+        _cfg.TravelLimitPercent = 70;
+
+        _c.SetCareLimit(80);   // цель 70 уже не выше порога → гасится к 100
+
+        _mifs.ChargeLimitCalls.Should().Equal(100);
+        _cfg.CareLimitPercent.Should().Be(80);
+        _cfg.TravelPercent().Should().Be(100);
+    }
 }

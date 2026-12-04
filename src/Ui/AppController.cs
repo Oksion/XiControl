@@ -297,23 +297,48 @@ public sealed class AppController
         if (Mifs.ChargeCodeForPercent(percent) is null) return;   // не пишем вслепую неизвестный уровень
         if (_cfg.ChargeCare && !_cfg.TravelMode
             && !ApplyChargeLimit(percent)) { FirmwareFailed?.Invoke(); return; }
+        // «В дорогу» до 70%, а «беречь» подняли до 80 → цель поездки уже не выше порога и
+        // гасится к 100 (TravelPercent): прошивке, которая сейчас держит 70, это нужно сказать
+        int travelWas = _cfg.TravelPercent();
+        int careWas = _cfg.CareLimitPercent;
         _cfg.CareLimitPercent = percent;
+        if (_cfg.TravelMode && _cfg.TravelPercent() != travelWas && !ApplyChargeLimit(_cfg.TravelPercent()))
+        {
+            _cfg.CareLimitPercent = careWas;
+            FirmwareFailed?.Invoke();
+            return;
+        }
         _cfg.Save();
         CareChanged?.Invoke(_cfg.ChargeCare);   // обновить подписи (панель/меню/значок)
     }
 
-    /// <summary>«В дорогу»: временный заряд до 100% поверх «беречь X%».
-    /// Доступно только при базовом ChargeCare=true (при постоянном 100% смысла нет).</summary>
+    /// <summary>«В дорогу»: временный заряд до цели из настроек (100% или пресет выше «беречь X%»,
+    /// XIC-113) поверх «беречь X%». Доступно только при базовом ChargeCare=true (при постоянном
+    /// 100% смысла нет).</summary>
     public void SetTravel(bool on)
     {
         if (on && !_cfg.ChargeCare) return;
-        // on → снять защиту (заряд до 100); off → вернуть базовый порог X%.
+        // on → поднять порог до цели поездки; off → вернуть базовый порог X%.
         // Сначала прошивка: не приняла → состояние не изменилось, конфиг не трогаем (6.2)
-        if (!ApplyChargeLimit(on ? 100 : _cfg.CarePercent())) { FirmwareFailed?.Invoke(); return; }
+        if (!ApplyChargeLimit(on ? _cfg.TravelPercent() : _cfg.CarePercent())) { FirmwareFailed?.Invoke(); return; }
         _cfg.TravelMode = on;
         _cfg.Save();
         _travel.Rearm();
         TravelChanged?.Invoke(on);
+    }
+
+    /// <summary>Сменить цель «В дорогу», % (XIC-113). Режим сейчас активен → применяем на железе
+    /// сразу и перевзводим ожидание «дозарядились»; иначе цель просто запоминается до включения.
+    /// Прошивка отвергла уровень → выбор не сохраняем и честно сообщаем (как <see cref="SetCareLimit"/>).</summary>
+    public void SetTravelLimit(int percent)
+    {
+        if (!AppConfig.IsTravelChoice(percent, _cfg.CarePercent())) return;
+        if (_cfg.TravelMode && _cfg.ChargeCare && percent != _cfg.TravelPercent()
+            && !ApplyChargeLimit(percent)) { FirmwareFailed?.Invoke(); return; }
+        _cfg.TravelLimitPercent = percent;
+        _cfg.Save();
+        // меню и панель перечитают цель при следующем показе; OSD «защита включена» здесь не к месту
+        if (_cfg.TravelMode) _travel.Rearm();
     }
 
     /// <summary>

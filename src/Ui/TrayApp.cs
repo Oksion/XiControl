@@ -200,12 +200,12 @@ public sealed class TrayApp : IDisposable
             {
                 if (_cfg.TravelLockSound) Sound.PlayToggle(on);
                 if (_cfg.TravelLockToast) Safe(() => { Balloon(4000, Loc.T("app.name"),
-                    on ? $"{Loc.T("osd.travel")} — {Loc.T("osd.travel.sub")}" : Loc.T("osd.travel.off"),
+                    on ? $"{Loc.T("osd.travel")} — {Loc.T("osd.travel.sub", _cfg.TravelPercent())}" : Loc.T("osd.travel.off"),
                     ToolTipIcon.Info); return true; }, false);
                 return;
             }
             if (_panel.Visible) _panel.RefreshUi();
-            else if (on) _osd.Flash(OsdKind.Travel, Loc.T("osd.travel"), Loc.T("osd.travel.sub"));
+            else if (on) _osd.Flash(OsdKind.Travel, Loc.T("osd.travel"), Loc.T("osd.travel.sub", _cfg.TravelPercent()));
             else _osd.Flash(OsdKind.TravelOff, Loc.T("osd.travel.off"));
         };
         _controller.TravelCancelled = () =>
@@ -758,7 +758,7 @@ public sealed class TrayApp : IDisposable
             }
 
             if (_cfg.TravelMode)
-                _osd.Flash(OsdKind.Travel, Loc.T("osd.travel"), Append(Loc.T("osd.travel.sub"), note), badge);
+                _osd.Flash(OsdKind.Travel, Loc.T("osd.travel"), Append(Loc.T("osd.travel.sub", _cfg.TravelPercent()), note), badge);
             else if (_cfg.ChargeCare)
                 _osd.Flash(OsdKind.ChargingLimited, Loc.T("osd.charging.limited", _cfg.CarePercent()), Append(sub, note), badge);
             else
@@ -952,6 +952,7 @@ public sealed class TrayApp : IDisposable
                 SetTouchpadPressure = _controller.SetTouchpadPressure,
                 SetOwlFeature = _controller.ToggleOwlFeature,
                 SetCareLimit = _controller.SetCareLimit,
+                SetTravelLimit = _controller.SetTravelLimit,
                 SoftChargeApplied = _chargeLimit.Rearm,
                 GetBatteryReport = BatteryReportCached,
                 GetApiSettings = () => _api,

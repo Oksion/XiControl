@@ -106,4 +106,31 @@ public sealed class TravelChargeMonitorTests
 
         _ready.Should().Be(2);
     }
+
+    // ---- Цель ниже 100% (XIC-113) ----
+
+    [Theory]
+    [InlineData(0.80f, 80, true)]
+    [InlineData(0.79f, 80, true)]    // EC останавливает на процент раньше порога
+    [InlineData(0.78f, 80, false)]
+    [InlineData(0.99f, 100, false)]  // полный заряд — это полный
+    [InlineData(1.00f, 100, true)]
+    [InlineData(2.55f, 80, false)]   // «неизвестно»
+    [InlineData(-0.01f, 80, false)]
+    public void Reached_RespectsTarget(float life, int target, bool expected)
+        => TravelChargeMonitor.Reached(life, target).Should().Be(expected);
+
+    [Fact]
+    public void TargetBelow100_FiresReadyAtTarget()
+    {
+        _cfg.ChargeCare = true;
+        _cfg.CareLimitPercent = 60;
+        _cfg.TravelLimitPercent = 80;
+        _power.BatteryLifePercent = 0.80f;
+        _mon.Rearm();
+
+        _timer.Fire();
+
+        _ready.Should().Be(1);
+    }
 }
