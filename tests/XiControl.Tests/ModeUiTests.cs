@@ -75,4 +75,14 @@ public sealed class ModeUiTests
     public void PowerLine_СбросВиден() =>
         ModeUi.PowerLine(online: true, PerfMode.Turbo, PerfMode.Auto, 3000)
             .Should().Be("Режим: питание → сеть, сразу Turbo, через 3 с Auto");
+
+    [Fact]
+    public void RestoreLine_Вернули() =>
+        ModeUi.RestoreLine(PerfMode.Auto, PerfMode.Eco, ok: true)
+            .Should().Be("Режим: прошивка сменила на Auto при смене питания — вернул Eco");
+
+    [Fact]
+    public void RestoreLine_ПрошивкаНеПриняла() =>
+        ModeUi.RestoreLine(PerfMode.Auto, PerfMode.FullSpeed, ok: false)
+            .Should().Be("Режим: прошивка сменила на Auto при смене питания и не приняла FullSpeed — оставляю как есть");
 }
