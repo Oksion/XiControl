@@ -15,7 +15,9 @@ namespace XiControl.SystemIntegration;
 /// НО если родитель коллекции — сам PCI-контроллер шины (на Meteor Lake HID-коллекция
 /// тачскрина подцеплена прямо к Intel Serial IO I2C / Touch Host Controller), гасить его
 /// нельзя — это утащит контроллер целиком, а не «сенсор»; тогда целимся в саму коллекцию
-/// (см. <see cref="IsBusOrController"/>). ID выбранного узла запоминается в конфиге
+/// (см. <see cref="IsBusOrController"/>). Виртуальные коллекции с тем же признаком (Virtual HID
+/// Framework и прочие программные HID) пропускаются — это не железо, и они не гасятся (#115,
+/// <see cref="IsVirtual"/>). ID выбранного узла запоминается в конфиге
 /// (<see cref="DeviceId"/>): у выключенного устройства HID-коллекции исчезают из системы,
 /// и после перезапуска приложения искать больше нечем.
 ///
@@ -67,6 +69,7 @@ public abstract class HidNodeToggle
 
     private uint? _devInst;      // кэш узла-родителя (валиден в сессии, в т.ч. фантомный)
     private bool _loggedMissing; // «не нашли» пишем в лог один раз, не спамим
+    private bool _loggedVirtual; // и пропуск виртуальных коллекций — тоже один раз
 
     /// <summary>Устройство найдено (сейчас или по запомненному ID)?</summary>
     public bool Available => Find() is not null;
@@ -99,7 +102,7 @@ public abstract class HidNodeToggle
     public bool Restart()
     {
         if (Find() is null) return false; // заодно подтянет DeviceId живым поиском
-        if (DeviceId is not string id || IsBusOrController(id)) return false;
+        if (DeviceId is not string id || !IsSafeTarget(id)) return false;
         if (!SetupDiChangeState(id, DICS_PROPCHANGE)) return false;
         return WaitState(enabled: true);
     }
@@ -184,9 +187,9 @@ public abstract class HidNodeToggle
         // страховка: никогда не гасим шину/хост-контроллер (напр. PCI Touch Host Controller) —
         // это валит контроллер целиком. Обычно сюда не попадаем (FindViaHid уже целится в
         // безопасный узел), но DeviceId из конфига старой версии мог указывать на контроллер.
-        if (DeviceIdOf(inst) is string tid && IsBusOrController(tid))
+        if (DeviceIdOf(inst) is string tid && !IsSafeTarget(tid))
         {
-            Log.Write($"{LogName}: ОТКАЗ отключать — целевой узел это шина/контроллер ({tid})");
+            Log.Write($"{LogName}: ОТКАЗ отключать — целевой узел это шина/контроллер или виртуальный HID ({tid})");
             return false;
         }
 
@@ -204,7 +207,7 @@ public abstract class HidNodeToggle
         // (персистентно; на старте приложения RestoreAfterBoot вернёт устройство). Тот же
         // запрет на шину/контроллер, что и выше, — этот путь переживает перезагрузку, погасить
         // им контроллер было бы вдвойне опасно (без валидного/безопасного ID не лезем).
-        if (DeviceId is not string id || IsBusOrController(id)) return false;
+        if (DeviceId is not string id || !IsSafeTarget(id)) return false;
         Log.Write($"{LogName}: мягкое отключение не сработало — пробую персистентное (SetupAPI)");
         if (!SetupDiChangeState(id, DICS_DISABLE)) return false;
         if (!WaitState(enabled: false)) return false;
@@ -284,13 +287,13 @@ public abstract class HidNodeToggle
         try
         {
             if (FindViaHid() is uint inst) { _devInst = inst; return inst; }
-            // кэшированный ID из старой версии мог указывать на PCI-контроллер — игнорируем
-            // его (иначе Toggle стал бы гасить шину); FindViaHid перезапишет ID, когда
-            // устройство снова включат и его коллекция появится в системе.
-            if (!string.IsNullOrEmpty(DeviceId) && !IsBusOrController(DeviceId))
+            // кэшированный ID из старой версии мог указывать на PCI-контроллер или на
+            // виртуальный HID (#115) — игнорируем его (иначе Toggle гасил бы шину или узел, который
+            // не гасится); FindViaHid перезапишет ID, когда коллекция устройства появится в системе.
+            if (DeviceId is string saved && IsSafeTarget(saved))
             {
-                if (CM_Locate_DevNode(out uint located, DeviceId, 0) == 0 ||
-                    CM_Locate_DevNode(out located, DeviceId, LocatePhantom) == 0)
+                if (CM_Locate_DevNode(out uint located, saved, 0) == 0 ||
+                    CM_Locate_DevNode(out located, saved, LocatePhantom) == 0)
                 {
                     _devInst = located;
                     return located;
@@ -314,6 +317,7 @@ public abstract class HidNodeToggle
 
         IntPtr set = SetupDiGetClassDevs(IntPtr.Zero, "HID", IntPtr.Zero, DIGCF_PRESENT | DIGCF_ALLCLASSES);
         if (set == new IntPtr(-1)) return null;
+        bool skippedVirtual = false;
         try
         {
             var info = new SP_DEVINFO_DATA { cbSize = (uint)Marshal.SizeOf<SP_DEVINFO_DATA>() };
@@ -334,12 +338,22 @@ public abstract class HidNodeToggle
 
                 if (CM_Get_Parent(out uint parent, info.DevInst, 0) != 0) continue;
 
+                // виртуальную коллекцию (или коллекцию виртуального родителя) пропускаем и ищем
+                // дальше — встроенное устройство может идти в списке и после неё (#115)
+                string? cid = DeviceIdOf(info.DevInst), pid = DeviceIdOf(parent);
+                if ((cid is not null && IsVirtual(cid)) || (pid is not null && IsVirtual(pid)))
+                {
+                    if (!_loggedVirtual) Log.Write($"{LogName}: пропускаю виртуальную HID-коллекцию {cid} (родитель {pid})");
+                    skippedVirtual = true;
+                    continue;
+                }
+
                 // по умолчанию гасим РОДИТЕЛЯ коллекции (у тачпада коллекций две — мышь +
                 // панель — и гасить надо их общий узел). Но если родитель — сам PCI-контроллер
                 // шины (Meteor Lake: коллекция тачскрина висит прямо под Serial IO I2C / THC),
                 // гасить его нельзя — утащит контроллер целиком; целимся в саму коллекцию.
                 uint target = parent;
-                if (DeviceIdOf(parent) is string pid && IsBusOrController(pid))
+                if (pid is not null && IsBusOrController(pid))
                 {
                     Log.Write($"{LogName}: родитель коллекции — шина/контроллер ({pid}), гашу саму коллекцию");
                     target = info.DevInst;
@@ -356,7 +370,12 @@ public abstract class HidNodeToggle
                 return target;
             }
         }
-        finally { SetupDiDestroyDeviceInfoList(set); }
+        finally
+        {
+            SetupDiDestroyDeviceInfoList(set);
+            // поиск без найденного устройства повторяется на каждом опросе — пропуски пишем один раз
+            if (skippedVirtual) _loggedVirtual = true;
+        }
         return null;
     }
 
@@ -375,6 +394,23 @@ public abstract class HidNodeToggle
     // отключение родителя валило контроллер целиком.
     internal static bool IsBusOrController(string instanceId) =>
         instanceId.StartsWith("PCI\\", StringComparison.OrdinalIgnoreCase);
+
+    // Программный (виртуальный) HID — не железо, гасить его бессмысленно: ввод с настоящего
+    // устройства идёт мимо, а сам узел не отключается (CR 0x28 / 0xE0000231). Issue #115: на
+    // TM2424 с виртуальными HID у Virtual HID Framework есть коллекции с тем же признаком
+    // тачскрина U:0004 (HID\HID_DEVICE_SYSTEM_VHF&COL04 под VHF\…), и первой находилась она.
+    // ROOT\ и SWD\ — те же программные энумераторы (vmulti-подобные драйверы, SoftwareDevice):
+    // встроенный I2C/THC HID под ними не живёт никогда.
+    private static readonly string[] VirtualPrefixes = [@"VHF\", @"ROOT\", @"SWD\"];
+
+    internal static bool IsVirtual(string instanceId) =>
+        Array.Exists(VirtualPrefixes, p => instanceId.StartsWith(p, StringComparison.OrdinalIgnoreCase)) ||
+        instanceId.Contains("HID_DEVICE_SYSTEM_VHF", StringComparison.OrdinalIgnoreCase);
+
+    // Узел, который вообще можно гасить: не шина/контроллер и не виртуальный. Им проверяется
+    // и ID из конфига — его могла сохранить версия до фикса (#115, раньше — PCI-контроллер).
+    internal static bool IsSafeTarget(string instanceId) =>
+        instanceId.Length > 0 && !IsBusOrController(instanceId) && !IsVirtual(instanceId);
 
     // ---- Путь Диспетчера устройств: DIF_PROPERTYCHANGE / DICS_* (персистентный) ----
 
