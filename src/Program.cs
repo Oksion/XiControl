@@ -77,6 +77,7 @@ internal static class Program
         // инициализации — рекурсия), поэтому докладываем здесь, когда каталог уже выбран
         if (AppPaths.FallbackReason is { } why) Log.Write($"AppPaths: {why}");
         else if (AppPaths.Portable) Log.Write($"AppPaths: портативный режим, данные в {AppPaths.DataDir}");
+        if (SessionUser.Note is { } who) Log.Write($"SessionUser: {who}"); // защита администратора и т.п. (XIC-111)
         provider.GetRequiredService<ILocalizer>().Current = cfg.Language ?? ""; // Loc нормализует пустую/неизвестную культуру
         Ui.FlyoutPalette.Apply(cfg.FlyoutTheme); // тема панелей/OSD — до создания форм
 

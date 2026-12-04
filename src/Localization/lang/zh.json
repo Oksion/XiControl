@@ -34,7 +34,6 @@
   "settings.language.desc": "菜单、面板和提示的语言。",
   "settings.autostart": "开机自启动",
   "settings.autostart.desc": "通过任务计划程序，无需 UAC 提示。",
-  "settings.autostart.desc.adminprot": "已开启 Windows“管理员保护”：登录时未经确认不会授予管理员权限，因此开机自启动不会生效。请手动启动，或将 UAC 改回标准模式。",
   "settings.startmenu": "“开始”菜单快捷方式",
   "settings.startmenu.desc": "从“开始”菜单启动会打开设置窗口；若 XiControl 已在运行，则唤出它，而不会再启动一个副本。",
   "settings.general.comfort": "便捷功能",

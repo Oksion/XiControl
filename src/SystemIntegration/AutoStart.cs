@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Security;
-using System.Security.Principal;
 using System.Text;
+using XiControl.Config;
 
 namespace XiControl.SystemIntegration;
 
@@ -9,6 +9,11 @@ namespace XiControl.SystemIntegration;
 /// Автозапуск через Планировщик заданий — единственный корректный способ
 /// стартовать elevated-приложение при входе БЕЗ UAC-запроса.
 /// Задача создаётся с RunLevel=HighestAvailable и разрешением работы на батарее.
+///
+/// «Пользователь» здесь везде — владелец сеанса (<see cref="SessionUser"/>), а не учётка процесса:
+/// при «Защите администратора» Windows 11 процесс идёт от системной <c>ADMIN_&lt;имя&gt;</c>, и задача
+/// с её именем в триггере входа не срабатывала никогда — та учётка в систему не входит (XIC-111,
+/// issue #108). Задача на настоящего пользователя при входе стартует и с защитой (проверено на TM2424).
 /// </summary>
 public static class AutoStart
 {
@@ -19,33 +24,32 @@ public static class AutoStart
     /// <summary>Своя задача на пользователя: SID в имени (как GHelper_&lt;SID&gt;).</summary>
     private static string TaskName => $"XiControl_{CurrentSid}";
 
-    private static string CurrentSid => WindowsIdentity.GetCurrent().User?.Value ?? "unknown";
+    private static string CurrentSid => SessionUser.Current.Sid;
+
+    private static string CurrentName => SessionUser.Current.Name;
+
+    /// <summary>Задача, которую версии до XIC-111 создавали на учётку процесса (<c>ADMIN_&lt;имя&gt;</c>):
+    /// она есть, но при входе не срабатывает. null — процесс идёт от самого пользователя.</summary>
+    private static string? StrayTaskName =>
+        SessionUser.Current is { Foreign: true } u ? $"XiControl_{u.ProcessSid}" : null;
 
     private static string SchTasks =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "schtasks.exe");
 
-    /// <summary>
-    /// Включена «Защита администратора» Windows 11 (XIC-111, issue #108): права администратора
-    /// выдаются только через интерактивное подтверждение, и задача с HighestAvailable при входе
-    /// молча не стартует. Подтверждено владельцем: 1 (классический UAC, дефолт) — работает, 2 — нет.
-    /// Чинить нечем без службы, поэтому только честно говорим об этом у тумблера.
-    /// </summary>
-    public static bool AdminProtectionOn()
-    {
-        try
-        {
-            return IsAdminProtection(Microsoft.Win32.Registry.GetValue(
-                @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System",
-                "TypeOfAdminApprovalMode", null));
-        }
-        catch (Exception ex) { Log.Ex("AutoStart.AdminProtection", ex); return false; }
-    }
-
-    /// <summary>Значение TypeOfAdminApprovalMode: 2 — защита администратора; нет значения — классика.</summary>
-    internal static bool IsAdminProtection(object? typeOfAdminApprovalMode) => typeOfAdminApprovalMode is 2;
-
     /// <summary>Автозапуск включён: своя задача или доставшаяся от старой версии (только наша).</summary>
     public static bool IsEnabled() => Run("/query", "/tn", TaskName) == 0 || LegacyIsOurs();
+
+    /// <summary>
+    /// Разовая пересадка на старте: человек включал автозапуск при «Защите администратора» в версии
+    /// до XIC-111 и получил задачу на учётку процесса, которая не срабатывает. Он автозапуск ВКЛЮЧАЛ —
+    /// поэтому создаём правильную задачу и убираем мёртвую, а не ждём, что он догадается перещёлкнуть.
+    /// </summary>
+    public static void AdoptStrayTask()
+    {
+        if (StrayTaskName is not { } stray || Run("/query", "/tn", stray) != 0) return;
+        Log.Write($"AutoStart: задача «{stray}» создана на учётку процесса и при входе не срабатывает — пересоздаю на {CurrentName}");
+        if (Enable()) Run("/delete", "/tn", stray, "/f");
+    }
 
     /// <summary>
     /// Задача старого образца существует И принадлежит текущему пользователю. Чужую (соседней
@@ -54,7 +58,7 @@ public static class AutoStart
     private static bool LegacyIsOurs()
     {
         string? xml = RunRead("/query", "/tn", LegacyTaskName, "/xml");
-        return xml is not null && OwnedByCurrentUser(xml, WindowsIdentity.GetCurrent().Name, CurrentSid);
+        return xml is not null && OwnedByCurrentUser(xml, CurrentName, CurrentSid);
     }
 
     /// <summary>
@@ -102,9 +106,6 @@ public static class AutoStart
         if (Environment.ProcessPath is null) return;
         var cmd = TaskCommand();
         if (cmd is null) return; // задачи нет — чинить нечего
-        // задача есть, но при входе не стартует — в чужом отчёте причина видна сразу (XIC-111)
-        if (AdminProtectionOn()) Log.Write("AutoStart: включена защита администратора Windows — задача при входе не стартует");
-
         if (!File.Exists(cmd))
         {
             Log.Write($"AutoStart: задача указывает на пропавший exe ({cmd}) — пересоздаю на текущий");
@@ -167,6 +168,7 @@ public static class AutoStart
     {
         bool legacy = LegacyIsOurs() && Run("/delete", "/tn", LegacyTaskName, "/f") == 0;
         bool own = Run("/delete", "/tn", TaskName, "/f") == 0;
+        if (StrayTaskName is { } stray) Run("/delete", "/tn", stray, "/f"); // мёртвая задача до XIC-111
         return own || legacy;
     }
 
@@ -224,7 +226,7 @@ public static class AutoStart
     private static string BuildXml()
     {
         string exe = Environment.ProcessPath!; // у обычного exe-процесса путь есть всегда
-        string user = WindowsIdentity.GetCurrent().Name; // DOMAIN\User
+        string user = CurrentName; // DOMAIN\User владельца сеанса
         string exeX = SecurityElement.Escape(exe)!;
         string userX = SecurityElement.Escape(user)!;
 

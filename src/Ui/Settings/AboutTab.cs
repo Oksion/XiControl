@@ -125,7 +125,7 @@ public sealed class AboutTab : SettingsPane
     // портативный путь показываем как есть (он и так рядом с программой)
     private static string Pretty(string path)
     {
-        string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        string appData = Config.SessionUser.Current.AppData; // владельца сеанса, как и сам каталог (XIC-111)
         return path.StartsWith(appData, StringComparison.OrdinalIgnoreCase)
             ? "%APPDATA%" + path[appData.Length..]
             : path;
