@@ -309,6 +309,7 @@ public sealed class TrayApp : IDisposable
             MediaPrev = KeyActions.MediaPrev,
             MediaStop = KeyActions.MediaStop,
             Calculator = KeyActions.Calculator,
+            ScreenOff = KeyActions.ScreenOff,
             Launch = KeyActions.LaunchCommand,
             MicKey = OnMicKey,
             BacklightKey = OnBacklightKey,
@@ -791,6 +792,7 @@ public sealed class TrayApp : IDisposable
             // контроллер умеет только переключать сову — приводим к желаемому состоянию сами
             SetOwl = on => _osd.BeginInvoke(new Action(() => { if (_cfg.Awake != on) _controller.ToggleAwake(); })),
             OwlFeature = () => _cfg.OwlMode,
+            ScreenOff = KeyActions.ScreenOff, // сам уходит на пул — маршалить в UI-поток незачем
             Status = ApiStatusSnapshot,
         };
         // занятый порт и т.п. — API просто не поднялся (ошибка в логе), приложение живёт дальше

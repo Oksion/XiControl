@@ -24,6 +24,9 @@ public sealed class ApiRouter
     public required Action<bool> SetCare;
     public required Action<bool> SetTravel;
     public required Action<bool> SetOwl;
+    /// <summary>Погасить экран (XIC-88). Тела нет: включить экран обратно по сети нечем —
+    /// его будит любое касание, а «включить» без человека рядом смысла не имеет.</summary>
+    public required Action ScreenOff;
     public required Func<ApiStatus> Status;
     /// <summary>Сова доступна как фича (OwlMode в «Функциях»): выключена → команда 403.</summary>
     public required Func<bool> OwlFeature;
@@ -84,6 +87,10 @@ public sealed class ApiRouter
                     if (!_s.AllowTravel) return Forbidden();
                     if (ReadBool(body, "on") is not bool travel) return Bad();
                     SetTravel(travel);
+                    return Ok();
+                case "/screen-off":
+                    if (!_s.AllowScreenOff) return Forbidden();
+                    ScreenOff();
                     return Ok();
                 case "/owl":
                     if (!_s.AllowOwl || !OwlFeature()) return Forbidden();

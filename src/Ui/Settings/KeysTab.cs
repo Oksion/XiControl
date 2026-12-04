@@ -11,7 +11,7 @@ public sealed class KeysTab : SettingsPane
     internal static readonly string[] KeyActionValues =
     [
         "modes", "charge", "panel", "owl", "monitor", "travel", "touchpad", "touchscreen",
-        "autobright", "hz", "projection", "screenshot", "settings", "copilot", "play", "next", "prev", "stop",
+        "autobright", "hz", "screenoff", "projection", "screenshot", "settings", "copilot", "play", "next", "prev", "stop",
         "calc", "launch", "none",
     ];
 

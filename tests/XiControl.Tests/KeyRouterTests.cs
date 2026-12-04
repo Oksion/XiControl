@@ -45,6 +45,7 @@ public sealed class KeyRouterTests
             MediaPrev = () => _hits.Add("prev"),
             MediaStop = () => _hits.Add("stop"),
             Calculator = () => _hits.Add("calc"),
+            ScreenOff = () => _hits.Add("screenoff"),
             Launch = cmd => _hits.Add("launch:" + cmd),
             MicKey = v => _hits.Add("mic:" + v),
             BacklightKey = v => _hits.Add("backlight:" + v),
@@ -68,6 +69,7 @@ public sealed class KeyRouterTests
     [InlineData("prev")]
     [InlineData("stop")]
     [InlineData("calc")]
+    [InlineData("screenoff")]
     public void MediaAndCalcActions_RunTheirExecutor(string action)
     {
         _router.Run(action, null);

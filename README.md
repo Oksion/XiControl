@@ -679,9 +679,13 @@ clicks a second time so you feel it went through. The normal click still happens
 Each key gets its own action: **Settings → Keys**. The slots are the single click, double click and
 hold of the Mi button, plus the "Settings" (gear), AI and "Projection" keys. Any slot can be bound
 to: cycle modes, charge limit on/off, quick panel, owl mode, Monitor, "travel", touchpad and
-touchscreen on/off, the system "Projection (Win+P)" / "Windows Settings" / "Copilot (Win+C)", media
-controls (play/pause, next and previous track, stop), the calculator, launching your own program,
-or "Nothing".
+touchscreen on/off, "Turn off screen", the system "Projection (Win+P)" / "Windows Settings" /
+"Copilot (Win+C)", media controls (play/pause, next and previous track, stop), the calculator,
+launching your own program, or "Nothing".
+
+"Turn off screen" switches off only the screen: the laptop stays awake, so downloads and music keep
+going. Any touch of the keyboard or touchpad brings the screen back. Windows may ask you to sign in
+again, just as after the screen times out; that is set in Settings → Accounts → Sign-in options.
 
 Media actions work with any player — the key goes to whoever owns the Windows media session. Volume
 is deliberately absent: the keyboard already has dedicated keys for it.
@@ -710,8 +714,9 @@ never touches: disable the touchscreen in Device Manager and it stays that way.
   the launched program inherits them.
 
 In `config.json` these are `*Action`/`*Command` pairs (`MiClick`, `MiDouble`, `MiHold`,
-`SettingsKey`, `AiKey`, `ProjKey`, and `TouchpadHeavyPress` for a force press); action values:
-`modes`, `charge`, `panel`, `owl`, `monitor`, `touchpad`, `touchscreen`, `autobright`, `hz`, `travel`,
+`SettingsKey`, `AiKey`, `ProjKey`, and `TouchpadHeavyPress` for a force press); action
+values: `modes`, `charge`, `panel`, `owl`, `monitor`, `touchpad`, `touchscreen`, `autobright`, `hz`,
+`screenoff`, `travel`,
 `projection`, `screenshot`, `settings`, `copilot`, `play`, `next`, `prev`, `stop`, `calc`, `launch`, `none`:
 
 ```json
@@ -767,6 +772,7 @@ Routes (all with an `Authorization: Bearer <token>` header, body — JSON):
 | `POST /care` `{"on":true}` | Battery care on/off (the configured threshold) |
 | `POST /travel` `{"on":true}` | "Travel" mode (a one-off charge to the travel target, 100% by default) |
 | `POST /owl` `{"on":true}` | "Owl mode" (stay awake) on/off |
+| `POST /screen-off` | Turn the screen off (the laptop stays awake; any touch wakes the screen) |
 
 ```bash
 curl -X POST http://192.168.1.50:58125/travel \

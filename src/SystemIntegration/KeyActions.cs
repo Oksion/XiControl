@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace XiControl.SystemIntegration;
 
-/// <summary>Действия для «оживления» спец-клавиш: проекция, настройки, Copilot, мультимедиа.</summary>
+/// <summary>Действия для «оживления» спец-клавиш: проекция, настройки, Copilot, мультимедиа, погасить экран.</summary>
 public static class KeyActions
 {
     private const byte VK_LWIN = 0x5B, VK_SHIFT = 0x10, VK_P = 0x50, VK_C = 0x43,
@@ -76,6 +76,34 @@ public static class KeyActions
         catch (Exception ex) { Log.Ex("KeyActions.Projection", ex); /* откатываемся на Win+P */ }
         WinCombo(VK_P);
     }
+
+    /// <summary>
+    /// Погасить экран, не усыпляя систему (XIC-88): <c>SC_MONITORPOWER = 2</c> — то же, что делает
+    /// Windows по таймауту экрана. Через паузу: экран гасится на нажатии, а отпускание клавиши
+    /// (и щелчок тачпада) — это ввод, который тут же разбудил бы его обратно. Посылаем, а не
+    /// отправляем: синхронный <c>SendMessage</c> на HWND_BROADCAST ждёт каждое окно, и одно
+    /// зависшее приложение повесило бы нас вместе с ним.
+    /// </summary>
+    public static void ScreenOff() => _ = Task.Run(async () =>
+    {
+        try
+        {
+            await Task.Delay(ScreenOffDelayMs).ConfigureAwait(false);
+            if (!PostMessage(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, MonitorOff))
+                Log.Write($"KeyActions.ScreenOff: PostMessage не удался, ошибка {Marshal.GetLastPInvokeError()}");
+        }
+        catch (Exception ex) { Log.Ex("KeyActions.ScreenOff", ex); }
+    });
+
+    /// <summary>Пауза перед гашением, мс: дольше, чем держат клавишу при обычном нажатии.</summary>
+    internal const int ScreenOffDelayMs = 500;
+
+    private static readonly IntPtr HWND_BROADCAST = 0xFFFF;
+    private const uint WM_SYSCOMMAND = 0x0112;
+    private static readonly IntPtr SC_MONITORPOWER = 0xF170, MonitorOff = 2;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     /// <summary>Нейропомощник — открыть Windows Copilot (Win+C).</summary>
     public static void Copilot() => WinCombo(VK_C);

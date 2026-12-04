@@ -83,6 +83,7 @@ public sealed class ApiTab : SettingsPane
         Cmd("settings.api.cmd.care", s.AllowCare, v => s.AllowCare = v);
         Cmd("settings.api.cmd.travel", s.AllowTravel, v => s.AllowTravel = v);
         Cmd("settings.api.cmd.owl", s.AllowOwl, v => s.AllowOwl = v, cfg.OwlMode);
+        Cmd("settings.api.cmd.screenoff", s.AllowScreenOff, v => s.AllowScreenOff = v);
 
         // ---- Вебхук (XIC-75) ----
         // Мастер-тумблером API НЕ гасится намеренно: входящий сервер и исходящее событие —
