@@ -36,6 +36,7 @@ public sealed class KeyRouter
     public Action? MediaPrev;
     public Action? MediaStop;
     public Action? Calculator;
+    public Action? ScreenOff;
     public Action<string>? Launch;
 
     // --- клавиши-уведомления (прошивка уже всё сделала — показать OSD) ---
@@ -145,6 +146,7 @@ public sealed class KeyRouter
             case "prev": MediaPrev?.Invoke(); break;
             case "stop": MediaStop?.Invoke(); break;
             case "calc": Calculator?.Invoke(); break;
+            case "screenoff": ScreenOff?.Invoke(); break; // XIC-88: систему не усыпляет
             case "launch":
                 if (!string.IsNullOrWhiteSpace(command)) Launch?.Invoke(command);
                 break;

@@ -22,6 +22,7 @@ public sealed class ApiRouterTests
         SetCare = on => calls.Add($"care:{on}"),
         SetTravel = on => calls.Add($"travel:{on}"),
         SetOwl = on => calls.Add($"owl:{on}"),
+        ScreenOff = () => calls.Add("screenoff"),
         OwlFeature = () => owlFeature,
         Status = () => new ApiStatus("Auto", true, false, false, 80, true, 12.5f, 95),
     };
@@ -68,6 +69,7 @@ public sealed class ApiRouterTests
         r.Handle("POST", "/care", """{"on":true}""").Code.Should().Be(403);
         r.Handle("POST", "/travel", """{"on":true}""").Code.Should().Be(403);
         r.Handle("POST", "/owl", """{"on":true}""").Code.Should().Be(403);
+        r.Handle("POST", "/screen-off", "").Code.Should().Be(403);
         calls.Should().BeEmpty();
     }
 
@@ -125,5 +127,18 @@ public sealed class ApiRouterTests
         r.Handle("POST", "/settings", "{}").Code.Should().Be(404);
         r.Handle("GET", "/mode", "").Code.Should().Be(404, "команды — только POST");
         r.Handle("POST", "/status", "").Code.Should().Be(404, "статус — только GET");
+    }
+
+    // XIC-88: тело не нужно и не читается — пустое и мусорное одинаково гасят экран
+    [Theory]
+    [InlineData("")]
+    [InlineData("{}")]
+    [InlineData("не json")]
+    public void ScreenOff_Allowed_IgnoresBody(string body)
+    {
+        var calls = new List<string>();
+        var r = Make(new ApiSettings { AllowScreenOff = true }, calls);
+        r.Handle("POST", "/screen-off", body).Code.Should().Be(200);
+        calls.Should().Equal("screenoff");
     }
 }

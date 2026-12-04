@@ -34,6 +34,7 @@ public sealed class ApiSettings
     public bool AllowCare { get; set; }
     public bool AllowTravel { get; set; }
     public bool AllowOwl { get; set; }
+    public bool AllowScreenOff { get; set; }
 
     /// <summary>Куда слать событие «заряд дошёл до порога» (XIC-75): http/https, пусто —
     /// вебхука нет и сетевого кода не существует. Живёт здесь, а не в config.json, по той же
