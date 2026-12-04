@@ -3,7 +3,7 @@ using XiControl.Localization;
 
 namespace XiControl.Ui.Settings;
 
-/// <summary>Вкладка «Клавиши»: действия Mi-кнопки и «мёртвых» клавиш (per-slot из конфига).</summary>
+/// <summary>Вкладка «Клавиши»: действия Mi-кнопки, «мёртвых» клавиш и клавиши Copilot (per-slot из конфига).</summary>
 public sealed class KeysTab : SettingsPane
 {
     // Общий список действий для всех клавиш — и для сильного нажатия тачпада (XIC-78);
@@ -21,7 +21,7 @@ public sealed class KeysTab : SettingsPane
     private readonly AppConfig _cfg;
     private readonly Action _rebuild;
 
-    public KeysTab(SettingsToolkit ui, AppConfig cfg, Action rebuild) : base(ui)
+    public KeysTab(SettingsToolkit ui, AppConfig cfg, SettingsActions act, Action rebuild) : base(ui)
     {
         _cfg = cfg;
         _rebuild = rebuild;
@@ -49,6 +49,10 @@ public sealed class KeysTab : SettingsPane
         AddKeySlot("settings.key.proj", "settings.key.proj.desc",
             () => cfg.ProjKeyAction, v => cfg.ProjKeyAction = v,
             () => cfg.ProjKeyCommand, v => cfg.ProjKeyCommand = v);
+        // Не клавиша прошивки, а клавиатурная (XIC-89): действие → хук ставится, «Ничего» → снимается
+        AddKeySlot("settings.key.copilot", "settings.key.copilot.desc",
+            () => cfg.CopilotKeyAction, v => { cfg.CopilotKeyAction = v; act.CopilotKeyChanged(); },
+            () => cfg.CopilotKeyCommand, v => cfg.CopilotKeyCommand = v);
     }
 
     // Слот клавиши: комбо со всеми действиями; для «Запустить программу…» ниже появляется

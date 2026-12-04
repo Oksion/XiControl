@@ -173,6 +173,8 @@
   "settings.key.ai.desc": "Клавиша нейропомощника.",
   "settings.key.proj": "Клавиша «Проекция»",
   "settings.key.proj.desc": "Клавиша переключения экранов.",
+  "settings.key.copilot": "Клавиша Copilot",
+  "settings.key.copilot.desc": "Отдельная клавиша Copilot на внешних клавиатурах и новых ноутбуках (Windows видит её как Win+Shift+F23). «Ничего» — клавиша работает как обычно.",
   "settings.key.command": "Программа / файл / URL",
   "settings.act.modes": "Цикл режимов",
   "settings.act.charge": "Лимит заряда вкл/выкл",

@@ -58,6 +58,7 @@ public sealed class TrayApp : IDisposable
     // Жесты Mi-кнопки и роутинг клавиш — вынесены в Input/ (MiButtonGesture, KeyRouter)
     private readonly MiButtonGesture _mi;
     private readonly KeyRouter _router;
+    private readonly CopilotKeyHook _copilotKey = new(); // хук только при назначенном действии (XIC-89)
 
     /// <summary>Режим, о котором мы уже сообщили пользователю. Прошивка шлёт уведомление
     /// 0x16 на любую смену — включая нашу собственную и по два раза на одно переключение;
@@ -338,6 +339,10 @@ public sealed class TrayApp : IDisposable
         // клавиш, и тем же путём: из потока касаний в UI-поток, там — роутер
         _controller.TouchpadHeavyPressed = () => _panel.BeginInvoke(() =>
             _router.Run(_cfg.TouchpadHeavyPressAction, _cfg.TouchpadHeavyPressCommand));
+        // Клавиша Copilot (XIC-89) — тот же путь: с потока хука в UI-поток, там — роутер
+        _copilotKey.Pressed += () => _panel.BeginInvoke(() =>
+            _router.Run(_cfg.CopilotKeyAction, _cfg.CopilotKeyCommand));
+        _copilotKey.Sync(_cfg.CopilotKeyAction);
         // Яркость с края тачпада (XIC-97): шаги идут пачками раз в 50 мс, плашка обновляется на месте
         _controller.EdgeLevelChanged = (kind, level) => _panel.BeginInvoke(() => _level.ShowLevel(kind, level));
         _controller.LevelChangedElsewhere = (kind, level) => _panel.BeginInvoke(() => _level.Elsewhere(kind, level));
@@ -959,6 +964,7 @@ public sealed class TrayApp : IDisposable
                 GetBatteryReport = BatteryReportCached,
                 GetApiSettings = () => _api,
                 ApiApplied = ApiApplied,
+                CopilotKeyChanged = () => _copilotKey.Sync(_cfg.CopilotKeyAction),
                 TestWebhook = TestWebhook,
                 TrayMetricApplied = TrayMetricApplied,
                 SetOsdPosition = p => { _cfg.OsdPosition = p; _cfg.Save(); OsdApplied(); },
@@ -1052,6 +1058,7 @@ public sealed class TrayApp : IDisposable
         _power.PowerModeChanged -= OnPower;
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         SystemEvents.UserPreferenceChanged -= OnUserPref;
+        _copilotKey.Dispose();
         _mi.Dispose();
         // _events / guard-ы / IPowerEvents / IMifsClient диспоузит DI-провайдер
         // (в обратном порядке создания), TrayApp ими не владеет

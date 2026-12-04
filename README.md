@@ -677,15 +677,17 @@ clicks a second time so you feel it went through. The normal click still happens
 ### Key remapping
 
 Each key gets its own action: **Settings → Keys**. The slots are the single click, double click and
-hold of the Mi button, plus the "Settings" (gear), AI and "Projection" keys. Any slot can be bound
-to: cycle modes, charge limit on/off, quick panel, owl mode, Monitor, "travel", touchpad and
-touchscreen on/off, "Turn off screen", the system "Projection (Win+P)" / "Windows Settings" /
-"Copilot (Win+C)", media controls (play/pause, next and previous track, stop), the calculator,
-launching your own program, or "Nothing".
+hold of the Mi button, plus the "Settings" (gear), AI and "Projection" keys, and the Copilot key on
+keyboards that have one. Any slot can be bound to: cycle modes, charge limit on/off, quick panel,
+owl mode, Monitor, "travel", touchpad and touchscreen on/off, "Turn off screen", the system
+"Projection (Win+P)" / "Windows Settings" / "Copilot (Win+C)", media controls (play/pause, next and
+previous track, stop), the calculator, launching your own program, or "Nothing".
 
 "Turn off screen" switches off only the screen: the laptop stays awake, so downloads and music keep
 going. Any touch of the keyboard or touchpad brings the screen back. Windows may ask you to sign in
 again, just as after the screen times out; that is set in Settings → Accounts → Sign-in options.
+The Copilot key is left alone by default ("Nothing"): Xi Control only intercepts it once you assign
+it an action.
 
 Media actions work with any player — the key goes to whoever owns the Windows media session. Volume
 is deliberately absent: the keyboard already has dedicated keys for it.
@@ -714,7 +716,7 @@ never touches: disable the touchscreen in Device Manager and it stays that way.
   the launched program inherits them.
 
 In `config.json` these are `*Action`/`*Command` pairs (`MiClick`, `MiDouble`, `MiHold`,
-`SettingsKey`, `AiKey`, `ProjKey`, and `TouchpadHeavyPress` for a force press); action
+`SettingsKey`, `AiKey`, `ProjKey`, `CopilotKey`, and `TouchpadHeavyPress` for a force press); action
 values: `modes`, `charge`, `panel`, `owl`, `monitor`, `touchpad`, `touchscreen`, `autobright`, `hz`,
 `screenoff`, `travel`,
 `projection`, `screenshot`, `settings`, `copilot`, `play`, `next`, `prev`, `stop`, `calc`, `launch`, `none`:

@@ -173,6 +173,8 @@
   "settings.key.ai.desc": "The AI assistant key.",
   "settings.key.proj": "“Projection” key",
   "settings.key.proj.desc": "The display-switch key.",
+  "settings.key.copilot": "Copilot key",
+  "settings.key.copilot.desc": "The dedicated Copilot key on external keyboards and newer laptops (Windows sees it as Win+Shift+F23). “Nothing” leaves it to Windows.",
   "settings.key.command": "Program / file / URL",
   "settings.act.modes": "Cycle modes",
   "settings.act.charge": "Charge limit on/off",

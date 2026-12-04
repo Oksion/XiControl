@@ -76,6 +76,7 @@ public sealed class SettingsActions
     public required Action<int> SetTouchpadSlideStrength;     // сила щелчка (пишется в сам тачпад)
     public required Action<string> SetTouchpadHeavyPress;    // действие на сильное нажатие (XIC-78)
     public required Action<string?> SetTouchpadHeavyPressCommand; // команда для «Запустить программу»
+    public required Action CopilotKeyChanged;                 // слот клавиши Copilot изменён — поставить/снять хук (XIC-89)
     public required Func<TouchpadHapticsState?> GetTouchpadHaptics; // прочитанное из тачпада; null — раздела нет (XIC-77)
     public required Action<HapticsVibration> SetTouchpadVibration;  // сила вибрации (пишется в сам тачпад)
     public required Action<int> SetTouchpadPressure;          // порог нажатия, единицы прошивки

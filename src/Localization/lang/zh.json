@@ -173,6 +173,8 @@
   "settings.key.ai.desc": "AI 助手键。",
   "settings.key.proj": "“投影”键",
   "settings.key.proj.desc": "屏幕切换键。",
+  "settings.key.copilot": "Copilot 键",
+  "settings.key.copilot.desc": "外接键盘和新款笔记本上的独立 Copilot 键（Windows 将其识别为 Win+Shift+F23）。选择“无”则保持 Windows 默认行为。",
   "settings.key.command": "程序 / 文件 / URL",
   "settings.act.modes": "循环性能模式",
   "settings.act.charge": "充电限制开关",

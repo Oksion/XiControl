@@ -553,6 +553,10 @@ public sealed class AppConfig
     /// <summary>Клавиша «проекция» (дефолт "projection").</summary>
     public string? ProjKeyAction { get; set; }
 
+    /// <summary>Клавиша Copilot на клавиатурах, где она есть (Windows шлёт Win+Shift+F23, XIC-89).
+    /// null/"none" — не перехватываем: клавиша работает как задумала Windows, хука клавиатуры нет.</summary>
+    public string? CopilotKeyAction { get; set; }
+
     /// <summary>
     /// Переопределение кодов клавиш прошивки (XIC-38) — для моделей, где они отличаются от
     /// TM2424. Поддерживаются именованные слоты полного OEM-диспетчера: Mi down/up,
@@ -575,6 +579,7 @@ public sealed class AppConfig
     public string? SettingsKeyCommand { get; set; }
     public string? AiKeyCommand { get; set; }
     public string? ProjKeyCommand { get; set; }
+    public string? CopilotKeyCommand { get; set; }
 
     /// <summary>
     /// «Управление тачпадом» как фича: ячейка в панели и действие для клавиш.
