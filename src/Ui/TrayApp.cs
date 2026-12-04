@@ -65,6 +65,10 @@ public sealed class TrayApp : IDisposable
     /// его спрашивают у прошивки (см. TrayText, ApiStatusSnapshot).</summary>
     private PerfMode? _shownMode;
 
+    /// <summary>Выбранный человеком режим — отдельно от того, что объявила прошивка: на части
+    /// моделей она сама меняет режим на смене питания, и его надо вернуть (XIC-110).</summary>
+    private readonly ModeHold _hold = new();
+
     // Конструктор только сохраняет зависимости и монтирует UI-каркас (меню, значок,
     // панель, подписки, колбэки контроллера). Стартовая бизнес-логика — в Start().
     public TrayApp(IMifsClient mifs, AppConfig cfg, IKeyEventSource events, IPowerEvents power,
@@ -211,6 +215,7 @@ public sealed class TrayApp : IDisposable
         };
         _controller.ModeSet = m =>
         {
+            _hold.Choose(m);
             _shownMode = m;                        // прошивка сейчас пришлёт эхо 0x16 — гасим его
             if (_panel.Visible) _panel.RefreshUi(); // выбор сделан в панели — OSD поверх не нужен
             else _osd.Flash(ModeUi.Kind(m), Loc.T(ModeUi.Key(m) ?? "mode.auto"));
@@ -218,6 +223,7 @@ public sealed class TrayApp : IDisposable
         };
         _controller.ModeCycled = m =>
         {
+            _hold.Choose(m);
             _shownMode = m;
             if (_panel.Visible) _panel.RefreshUi(); // выбор «перелистывается» в панели, OSD не нужен
             else _osd.Flash(ModeUi.Kind(m), Loc.T(ModeUi.Key(m) ?? "mode.auto"));
@@ -348,6 +354,10 @@ public sealed class TrayApp : IDisposable
         OsdApplied(); // длительность и позиция — до первых OSD
 
         _controller.Startup();
+
+        // режим после старта (восстановленный, закреплённый или какой был) — отправная точка
+        // намерения: его и держим, пока человек не выберет другой (XIC-110)
+        if (Safe<PerfMode?>(() => _mifs.GetPerfMode(), null) is PerfMode started) _hold.Choose(started);
 
         // слушатель клавиш прошивки + значок по реальному режиму (и его лёгкий опрос)
         _events.Start();
@@ -600,6 +610,20 @@ public sealed class TrayApp : IDisposable
         var mode = actual ?? announced;
         // режим питания Windows (XIC-96) — до дедупликации: эхо нашей же смены здесь гасится
         _controller.SyncPowerMode();
+
+        // Смена в первые секунды после смены питания — прошивка, а не человек (XIC-110): на
+        // RedmiBook Pro 16 2025 с зарядкой 140 Вт она сама уходит в Auto. Не запоминаем (иначе
+        // RememberMode испортил бы восстанавливаемый режим), OSD не показываем, выбор возвращаем.
+        var (accept, restore) = _hold.Firmware(mode, Environment.TickCount64, ProfileMode(_power.IsOnline));
+        if (!accept)
+        {
+            if (restore is PerfMode back) RestoreMode(back, mode);
+            _shownMode = restore ?? mode;
+            _icon.Refresh();
+            if (_panel.Visible) _panel.RefreshUi();
+            return;
+        }
+
         if (mode == _shownMode) return;
         _shownMode = mode;
 
@@ -640,6 +664,11 @@ public sealed class TrayApp : IDisposable
         if (online == _lastOnline) return;   // только реальный переход AC↔батарея
         _lastOnline = online;
 
+        // событие смены режима могло прийти раньше этого уведомления и сойти за Fn+K — тогда
+        // это была прошивка: вернуть запомненный режим (сам режим вернёт сверка через паузу)
+        if (_hold.PowerChanged(Environment.TickCount64) && _hold.Intended is PerfMode intended)
+            _cfg.RememberMode(intended);
+
         // «В дорогу»: отключили зарядник — режим сбрасывается (следующее подключение снова 80%);
         // подключили при активном режиме — заново ждём 100%.
         if (_cfg.TravelMode)
@@ -660,8 +689,9 @@ public sealed class TrayApp : IDisposable
     }
 
     // На части моделей прошивка сама сбрасывает режим при смене питания (issue #109). Режим
-    // сразу и через паузу — по паре строк видно, кто и когда его сменил (XIC-110). На пуле:
-    // ожидание и WMI-чтение UI-потоку ни к чему.
+    // сразу и через паузу — по паре строк видно, кто и когда его сменил (XIC-110). Через паузу
+    // заодно сверка: событие о сбросе могло прийти до уведомления о питании или не прийти вовсе.
+    // На пуле: ожидание и WMI-чтение UI-потоку ни к чему.
     private void LogModeAfterPower(bool online)
     {
         const int LaterMs = 3000;
@@ -671,8 +701,29 @@ public sealed class TrayApp : IDisposable
             await Task.Delay(LaterMs);
             var later = Safe<PerfMode?>(() => _mifs.GetPerfMode(), null);
             Log.Write(ModeUi.PowerLine(online, right, later, LaterMs));
+            if (_hold.Check(later, Environment.TickCount64, ProfileMode(online)) is PerfMode back)
+                RestoreMode(back, later);
         });
     }
+
+    // Режим «Профилей питания» для источника — он важнее последнего выбора (null — «не менять»)
+    private PerfMode? ProfileMode(bool online) =>
+        _cfg.PowerProfiles ? (online ? _cfg.AcPerfMode : _cfg.BatteryPerfMode) : null;
+
+    // Вернуть режим, который прошивка сменила на смене питания (XIC-110). Мимо AppController.Apply
+    // намеренно: отказ здесь (Full-speed на батарее) — не повод учить «режим не поддерживается».
+    // Эхо 0x16 от нашей записи придёт в том же окне и выбором не посчитается.
+    private void RestoreMode(PerfMode back, PerfMode? was) => _ = Task.Run(() =>
+    {
+        bool ok = Safe(() => _mifs.SetPerfMode(back), false);
+        Log.Write(ModeUi.RestoreLine(was, back, ok));
+        if (!_panel.IsHandleCreated) return;
+        _panel.BeginInvoke(() =>
+        {
+            _icon.Refresh();
+            if (_panel.Visible) _panel.RefreshUi();
+        });
+    });
 
     private void ShowPowerOsd(bool online)
     {

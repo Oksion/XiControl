@@ -61,6 +61,11 @@ internal static class ModeUi
     public static string PowerLine(bool online, PerfMode? right, PerfMode? later, int laterMs) =>
         $"Режим: питание → {(online ? "сеть" : "батарея")}, сразу {Name(right)}, через {laterMs / 1000} с {Name(later)}";
 
+    /// <summary>Строка журнала на возврат режима, который прошивка сменила на смене питания (XIC-110).</summary>
+    public static string RestoreLine(PerfMode? was, PerfMode back, bool ok) => ok
+        ? $"Режим: прошивка сменила на {Name(was)} при смене питания — вернул {back}"
+        : $"Режим: прошивка сменила на {Name(was)} при смене питания и не приняла {back} — оставляю как есть";
+
     private static string Name(PerfMode? m) => m?.ToString() ?? "—";
 
     public static OsdKind Kind(PerfMode m) => m switch
