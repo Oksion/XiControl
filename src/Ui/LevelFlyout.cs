@@ -120,7 +120,7 @@ public sealed class LevelFlyout : Form
         }
         _shown = Ease(_shown, _target);
         Invalidate();
-        if (_shown == _target) _anim.Stop();
+        if (Math.Abs(_shown - _target) < 0.01f) _anim.Stop(); // Ease на подходе отдаёт ровно target
     }
 
     /// <summary>Шаг сглаживания полоски: треть остатка за кадр, последний полпроцента — сразу.</summary>
@@ -169,13 +169,13 @@ public sealed class LevelFlyout : Form
 
         int x0 = Sc(44), x1 = numBox.Left - Sc(10), th = Sc(4), y = (Height - th) / 2;
         using (var b = new SolidBrush(track))
-        using (var path = Draw.Rounded(new Rectangle(x0, y, x1 - x0, th), th / 2))
+        using (var path = Draw.Rounded(new Rectangle(x0, y, x1 - x0, th), th / 2f))
             g.FillPath(b, path);
         int fill = (int)Math.Round((x1 - x0) * _shown / 100f);
         if (fill > 0)
         {
             using var b = new SolidBrush(_accent);
-            using var path = Draw.Rounded(new Rectangle(x0, y, Math.Max(fill, th), th), th / 2);
+            using var path = Draw.Rounded(new Rectangle(x0, y, Math.Max(fill, th), th), th / 2f);
             g.FillPath(b, path);
         }
     }
