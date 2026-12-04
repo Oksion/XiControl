@@ -25,6 +25,23 @@ jobs:
     steps:
       - uses: actions/checkout@v7 # ради .github/scripts (winget-releaser чекаут не нужен)
         if: env.HAS_TOKEN == 'true'
+      # Komac создаёт ветку в форке winget-pkgs владельца токена. winget-pkgs принимает
+      # десятки PR в час, и отставший форк роняет публикацию ошибками «CreateRef» /
+      # «Ref cannot be created» — похоже на токен, но дело в форке. Синхронизируем прямо
+      # перед публикацией тем же токеном. Не вышло — пробуем публиковать всё равно.
+      - name: Sync winget-pkgs fork
+        if: env.HAS_TOKEN == 'true'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          $owner = gh api user --jq .login
+          gh repo sync "$owner/winget-pkgs" --source microsoft/winget-pkgs --force
+          $fork = gh api "repos/$owner/winget-pkgs/git/refs/heads/master" --jq .object.sha
+          $upstream = gh api repos/microsoft/winget-pkgs/git/refs/heads/master --jq .object.sha
+          if ($fork -ne $upstream) { Write-Warning "Форк $owner/winget-pkgs всё ещё отстаёт: $fork против $upstream" }
+          else { Write-Host "Форк $owner/winget-pkgs синхронизирован ($fork)" }
       - name: Publish to winget
         if: env.HAS_TOKEN == 'true'
         uses: vedantmgoyal9/winget-releaser@v2
