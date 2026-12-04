@@ -29,8 +29,9 @@ public class WorkerTimerTests
         };
 
         t.Start();
-        (await Task.WhenAny(second.Task, Task.Delay(5000))).Should().Be(second.Task,
-            "после упавшего тика таймер обязан продолжать тикать");
+        // после упавшего тика таймер обязан продолжать тикать; не дождались — TimeoutException.
+        // WaitAsync, а не WhenAny + Task.Delay: тот оставлял бы висеть 5-секундный таймер (CA2027)
+        await second.Task.WaitAsync(TimeSpan.FromSeconds(5));
         t.Stop();
 
         calls.Should().BeGreaterThanOrEqualTo(2);
