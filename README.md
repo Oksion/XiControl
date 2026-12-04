@@ -26,7 +26,7 @@ ODM Bitland "MIFS") — the same channel the official Xiaomi PC Manager uses.
 </p>
 
 *Quick settings panel (hold the Mi button): five performance modes, charge limit,
-"travel charge" (a one-off charge to 100%), touchpad and touchscreen on/off,
+"travel charge" (a one-off charge to 100% or a level you pick), touchpad and touchscreen on/off,
 auto refresh rate and "owl mode" (stay awake).*
 
 <p align="center">
@@ -60,8 +60,8 @@ where there are no watts to show, you can watch load or degrees instead.*
   picked in Settings → Battery) / full charge to 100%.
   - **ChargeGuard**: the firmware drops the limit after sleep and power-source changes —
     the utility re-applies it automatically.
-  - 🧳 **"Travel" mode** — a one-off charge to 100% on top of battery care: the suitcase button
-    in the panel / a menu item. On reaching 100% — an OSD and a sound; unplugging the charger
+  - 🧳 **"Travel" mode** — a one-off charge on top of battery care, to 100% or to a level picked in
+    Settings: the suitcase button in the panel / a menu item. On reaching it — an OSD and a sound; unplugging the charger
     resets the mode by itself (the next plug-in is back to the threshold).
   - ⏰ **Software threshold** — for models whose firmware **refuses** the limit: the app watches
     the level and tells you to pull the cable (a popup and a sound, up to three reminders). It
@@ -314,20 +314,25 @@ belongs to another user on this PC, or is an older version, you get a message sa
 shortcut pointing at a removed or older build is fixed on launch, like the autostart task.
 `winget uninstall` can't remove it — turn the toggle off before uninstalling.
 
-### Travel mode (a one-off charge to 100%)
+### Travel mode (a one-off charge above the threshold)
 
 You usually keep battery care on (say, 80%), but before a trip you want a full charge. Press the
 **suitcase button** in the panel (left of the threshold/100 pills) or the **"Charge for the road"**
-menu item — the utility lifts the limit once and tops up to 100%.
+menu item — the utility raises the limit once and tops up, to 100% by default.
 
-- On reaching **100%** — a "ready for the road" OSD and a sound (toggle
-  **Settings → Battery → "Ready sound"**, on by default).
+- **How far to charge** — **Settings → Battery → "Charge to"**: 100% or any firmware level above the
+  care threshold. Keep 60% day to day and take 80% on the road — no need to push the battery all the
+  way to full. With an 80% threshold only 100% is left above it, so the choice is greyed out. If the
+  threshold is later raised to or above the chosen level, the trip falls back to 100%.
+- On reaching the target — a "ready for the road" OSD and a sound (toggle
+  **Settings → Battery → "Ready sound"**, on by default). Below 100% the OSD fires one percent early:
+  the firmware often stops a step short of its limit (79% at 80%).
 - **Unplug the charger → the mode turns off by itself**; the next plug-in is back to the care threshold.
 - Manually picking the threshold/100 pill also cancels the mode. With a permanent "100%" the button is
   inactive (nothing to top up).
 
 The "threshold/100" pills show the **base** setting — "travel" is a temporary override on top of it
-(driver-free, the same charge WMI channel). In `config.json`: `"TravelMode"`, `"TravelSound"`.
+(driver-free, the same charge WMI channel). In `config.json`: `"TravelMode"`, `"TravelLimitPercent"`, `"TravelSound"`.
 
 A custom ready sound — the "Custom sound file" field in the same settings (or `config.json`;
 empty or a missing file → the built-in jingle; `%VARIABLES%` are supported; WAV/PCM only):
@@ -760,7 +765,7 @@ Routes (all with an `Authorization: Bearer <token>` header, body — JSON):
 | `GET /status` | Mode, charge protection, "travel", owl, charge %, charging fact, watts, battery health |
 | `POST /mode` `{"value":"turbo"}` | Performance mode (`eco`/`quiet`/`auto`/`turbo`/`fullspeed`) |
 | `POST /care` `{"on":true}` | Battery care on/off (the configured threshold) |
-| `POST /travel` `{"on":true}` | "Travel" mode (a one-off charge to 100%) |
+| `POST /travel` `{"on":true}` | "Travel" mode (a one-off charge to the travel target, 100% by default) |
 | `POST /owl` `{"on":true}` | "Owl mode" (stay awake) on/off |
 
 ```bash

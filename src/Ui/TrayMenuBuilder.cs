@@ -89,8 +89,8 @@ public sealed class TrayMenuBuilder : IDisposable
         charge.Click += (_, _) => _controller.ToggleCharge();
         Menu.Items.Add(charge);
 
-        // «В дорогу»: временный заряд до 100% поверх «беречь 80%» (неактивно при постоянном 100%)
-        var travel = new ToolStripMenuItem(Loc.T("menu.travel")) { Checked = _cfg.TravelMode, Enabled = _cfg.ChargeCare };
+        // «В дорогу»: временный заряд до цели (100% или выше порога) поверх «беречь X%» (неактивно при постоянном 100%)
+        var travel = new ToolStripMenuItem(Loc.T("menu.travel", _cfg.TravelPercent())) { Checked = _cfg.TravelMode, Enabled = _cfg.ChargeCare };
         travel.Click += (_, _) => _controller.SetTravel(!_cfg.TravelMode);
         Menu.Items.Add(travel);
 

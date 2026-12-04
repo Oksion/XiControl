@@ -48,12 +48,12 @@ internal static class Program
         services.AddSingleton<TouchpadHaptics>();
         services.AddSingleton<TouchpadInput>();       // один читатель касаний на процесс (XIC-78)
         services.AddSingleton<TouchpadHeavyPress>();
-        // «В дорогу» временно снимает защиту (заряд до 100%) — гард бережёт 80% только когда travel выключен
+        // Гард держит то, что сейчас положено: «беречь X%», «В дорогу» — его цель (XIC-113), иначе 100
         services.AddSingleton(sp =>
         {
             var c = sp.GetRequiredService<AppConfig>();
             return new ChargeGuard(sp.GetRequiredService<IMifsClient>(), sp.GetRequiredService<IPowerEvents>(),
-                () => c.ChargeCare && !c.TravelMode ? c.CarePercent() : 100);
+                c.ChargeTargetPercent);
         });
         services.AddSingleton<RefreshRateGuard>();
         services.AddSingleton<BrightnessCapGuard>(); // лимит яркости (XIC-29); события ему раздаёт PowerProfileGuard

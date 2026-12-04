@@ -81,6 +81,7 @@ public sealed class SettingsActions
     public required Action<int> SetTouchpadPressure;          // порог нажатия, единицы прошивки
     public required Action<bool> SetOwlFeature;
     public required Action<int> SetCareLimit;                // порог «беречь батарею», % (применить на железе)
+    public required Action<int> SetTravelLimit;              // цель «В дорогу», % (XIC-113)
     public required Action SoftChargeApplied;                // программный порог изменён — перевзвести наблюдение (XIC-74)
     public required Func<SystemIntegration.BatteryReport> GetBatteryReport; // здоровье батареи (WMI + SOH1)
     public required Func<SystemIntegration.ApiSettings> GetApiSettings;    // настройки HTTP API (api.json, XIC-13)

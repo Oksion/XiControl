@@ -67,4 +67,37 @@ public sealed class ChargeLevelsTests
     [Fact]
     public void CarePercent_KeepsSupportedValue()
         => new AppConfig { CareLimitPercent = 60 }.CarePercent().Should().Be(60);
+
+    // ---- Цель «В дорогу» (XIC-113) ----
+
+    [Fact]
+    public void TravelPercent_DefaultsTo100_ForFreshConfig()
+        => new AppConfig().TravelPercent().Should().Be(100, "дефолт = прежнее поведение");
+
+    [Fact]
+    public void TravelPercent_KeepsLevelAboveCare()
+        => new AppConfig { CareLimitPercent = 60, TravelLimitPercent = 80 }.TravelPercent().Should().Be(80);
+
+    [Theory]
+    [InlineData(60, 60)]   // не выше порога — в дорогу «заряд до того же» бессмыслен
+    [InlineData(80, 70)]   // порог «беречь» подняли после выбора — цель ниже порога
+    [InlineData(60, 90)]   // правка руками мимо набора прошивки
+    public void TravelPercent_FallsBackTo100(int care, int travel)
+        => new AppConfig { CareLimitPercent = care, TravelLimitPercent = travel }.TravelPercent().Should().Be(100);
+
+    [Theory]
+    [InlineData(80, new[] { 100 })]
+    [InlineData(60, new[] { 100, 80, 70 })]
+    [InlineData(40, new[] { 100, 80, 70, 60, 50 })]
+    public void TravelChoices_Are100AndPresetsAboveCare(int care, int[] expected)
+        => AppConfig.TravelChoices(care).Should().Equal(expected);
+
+    [Theory]
+    [InlineData(false, false, 100)]
+    [InlineData(true, false, 60)]
+    [InlineData(true, true, 80)]
+    [InlineData(false, true, 100)]   // рассинхрон «в дорогу» без защиты — держать нечего
+    public void ChargeTargetPercent_FollowsCareAndTravel(bool care, bool travel, int expected)
+        => new AppConfig { ChargeCare = care, TravelMode = travel, CareLimitPercent = 60, TravelLimitPercent = 80 }
+            .ChargeTargetPercent().Should().Be(expected);
 }
