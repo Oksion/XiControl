@@ -219,10 +219,10 @@ public static class WindowsAccent
     {
         try
         {
-            using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
-                @"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent");
+            // куст вошедшего человека, не учётки процесса (XIC-114)
+            using var k = Config.SessionUser.OpenUserKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent");
             if (FromPalette(k?.GetValue("AccentPalette") as byte[], dark) is Color c) return c;
-            using var dwm = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\DWM");
+            using var dwm = Config.SessionUser.OpenUserKey(@"Software\Microsoft\Windows\DWM");
             if (dwm?.GetValue("AccentColor") is int abgr) return FromAbgr(abgr);
         }
         catch (Exception ex) { Log.Ex("WindowsAccent", ex); }

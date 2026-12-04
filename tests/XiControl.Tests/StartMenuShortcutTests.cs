@@ -36,6 +36,15 @@ public sealed class StartMenuShortcutTests
         finally { try { Directory.Delete(dir, recursive: true); } catch (IOException) { /* временная папка — не критично */ } }
     }
 
+    // XIC-114: при «Защите администратора» версии до исправления клали ярлык в «Пуск» учётки процесса
+    [Theory]
+    [InlineData(false, false, "None")]
+    [InlineData(false, true, "None")]
+    [InlineData(true, false, "Move")]    // человек ярлык включал — переносим к нему
+    [InlineData(true, true, "Delete")]   // у него уже свой — лишний убираем
+    public void StrayAction_ЯрлыкВПрофилеУчёткиПроцесса(bool strayExists, bool ownExists, string expected)
+        => StartMenuShortcut.StrayAction(strayExists, ownExists).ToString().Should().Be(expected);
+
     [Fact]
     public void NeedsRepair_WhenTargetMissing()
     {

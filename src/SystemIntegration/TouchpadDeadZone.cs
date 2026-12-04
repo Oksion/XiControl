@@ -52,7 +52,7 @@ public sealed class TouchpadDeadZone(AppConfig cfg, TouchpadControl pad)
         {
             try
             {
-                using var key = Registry.CurrentUser.OpenSubKey(RegKey);
+                using var key = SessionUser.OpenUserKey(RegKey); // настройка вошедшего человека, не учётки процесса (XIC-114)
                 return key?.GetValue("AAPThreshold") is int t ? t == 0 : null;
             }
             catch (Exception ex) { Log.Ex("TouchpadDeadZone.AapDisabled", ex); return null; }

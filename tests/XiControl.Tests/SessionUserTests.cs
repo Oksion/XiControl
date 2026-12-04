@@ -64,6 +64,77 @@ public sealed class SessionUserTests
     public void ExpandAppData_БезПрофиля_Null()
         => SessionUser.ExpandAppData(@"%USERPROFILE%\AppData\Roaming", null).Should().BeNull();
 
+    // ── XIC-114: реестр, папки оболочки и переменные владельца сеанса ──
+
+    private static readonly SessionUser.Info Foreign = new(UserName, UserSid, UserAppData, ProcName, ProcSid);
+    private static readonly SessionUser.Info Own = new(UserName, UserSid, UserAppData, UserName, UserSid);
+    private const string Personalize = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+
+    [Fact]
+    public void HivePath_ЧужаяУчётка_КустВладельцаСеанса()
+        => SessionUser.HivePath(Foreign, Personalize).Should().Be($@"{UserSid}\{Personalize}");
+
+    [Fact]
+    public void HivePath_ПроцессИЕстьПользователь_ОбычныйHkcu()
+        => SessionUser.HivePath(Own, Personalize).Should().BeNull();
+
+    [Fact]
+    public void UserVars_ПеременныеВладельца_АНеУчёткиПроцесса()
+    {
+        var vars = SessionUser.UserVars(Foreign, @"C:\Users\Mi");
+
+        vars["USERPROFILE"].Should().Be(@"C:\Users\Mi");
+        vars["APPDATA"].Should().Be(UserAppData);
+        vars["LOCALAPPDATA"].Should().Be(@"C:\Users\Mi\AppData\Local");
+        vars["USERNAME"].Should().Be("Mi", "без домена, как в среде");
+    }
+
+    [Fact]
+    public void UserVars_ПрофильНеНашли_ПрофильныеПеременныеНеПодменяются()
+    {
+        var vars = SessionUser.UserVars(Foreign, null);
+
+        vars.Should().ContainKey("APPDATA").And.NotContainKey("USERPROFILE").And.NotContainKey("LOCALAPPDATA");
+    }
+
+    [Theory]
+    [InlineData(@"%USERPROFILE%\Music\ready.wav", @"C:\Users\Mi\Music\ready.wav")]   // подсказка поля «свой звук»
+    [InlineData(@"%userprofile%\Music\ready.wav", @"C:\Users\Mi\Music\ready.wav")]
+    [InlineData(@"""%LOCALAPPDATA%\Programs\app.exe"" --user %USERNAME%", @"""C:\Users\Mi\AppData\Local\Programs\app.exe"" --user Mi")]
+    [InlineData(@"%APPDATA%\Telegram Desktop\Telegram.exe", @"C:\Users\Mi\AppData\Roaming\Telegram Desktop\Telegram.exe")]
+    [InlineData(@"%ProgramFiles%\app\app.exe", @"%ProgramFiles%\app\app.exe")]         // машинное — оставляем среде процесса
+    [InlineData(@"C:\Tools\app.exe", @"C:\Tools\app.exe")]
+    [InlineData("100%", "100%")]
+    public void Substitute_ПодставляетТолькоПеременныеВладельца(string text, string expected)
+        => SessionUser.Substitute(text, SessionUser.UserVars(Foreign, @"C:\Users\Mi")).Should().Be(expected);
+
+    [Theory]
+    [InlineData(@"%USERPROFILE%\AppData\Roaming\Microsoft\Windows\Start Menu\Programs",
+                @"C:\Users\Mi\AppData\Roaming\Microsoft\Windows\Start Menu\Programs")]
+    [InlineData(@"%APPDATA%\Microsoft\Windows\Start Menu\Programs",
+                @"C:\Users\Mi\AppData\Roaming\Microsoft\Windows\Start Menu\Programs")]
+    [InlineData(@"D:\Profiles\Mi\Programs", @"D:\Profiles\Mi\Programs")]   // перенаправленная папка
+    [InlineData(@"%HOMESHARE%\Programs", "стандартное")]                    // чужую переменную не раскрываем
+    [InlineData(null, "стандартное")]
+    [InlineData(" ", "стандартное")]
+    public void ExpandShellFolder_РаскрываетПрофилемВладельца(string? raw, string expected)
+        => SessionUser.ExpandShellFolder(raw, SessionUser.UserVars(Foreign, @"C:\Users\Mi"), "стандартное")
+            .Should().Be(expected);
+
+    // процесс идёт от самого пользователя — обёртки обязаны быть прозрачными
+    [Fact]
+    public void НаЖивойМашине_БезЧужойУчётки_ВсёКакУПроцесса()
+    {
+        if (SessionUser.Current.Foreign) return; // тесты запущены из-под «Защиты администратора» elevated
+
+        SessionUser.Programs.Should().Be(Environment.GetFolderPath(Environment.SpecialFolder.Programs));
+        SessionUser.ProcessPrograms.Should().BeNull();
+        SessionUser.ProfileDir.Should().Be(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        SessionUser.Expand(@"%USERPROFILE%\x").Should().Be(Environment.ExpandEnvironmentVariables(@"%USERPROFILE%\x"));
+        using var key = SessionUser.OpenUserKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer");
+        key.Should().NotBeNull();
+    }
+
     // на машине разработчика и в CI процесс идёт от самого пользователя — живой вызов не должен
     // ни упасть, ни увести каталог данных в сторону
     [Fact]
