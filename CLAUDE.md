@@ -351,7 +351,12 @@ WMI-событий). `Program.cs`: single-instance mutex (вторая копи�
   «текущий пользователь» процесса не годится ни для каталога данных, ни для задачи автозапуска;
   выбор и раскрытие пути — чистые `Pick`/`ExpandAppData` под тестами; `Log` звать нельзя, что выбрано —
   печатает Program из `Note`. **Всё «пользовательское» брать отсюда, а не из `WindowsIdentity`/`HKCU`/
-  `SpecialFolder`**), `AppConfig` (POCO: config.json + миграции в `MigrateKeyActions`; `Save()`
+  `SpecialFolder`** (XIC-114): реестр — `OpenUserKey` (куст `HKEY_USERS\<SID>` владельца вместо
+  `Registry.CurrentUser`: тема, акцент, AAP тачпада), `Programs` — его Start Menu, `ProfileDir`,
+  `Expand` — `%USERPROFILE%`/`%APPDATA%`/`%LOCALAPPDATA%`/`%USERNAME%` владельца в путях, вписанных
+  человеком (вместо `Environment.ExpandEnvironmentVariables`); программы по клавише при чужой учётке
+  запускает Explorer — `ShellOpen.RunViaShell`, иначе они стартовали бы в пустом профиле `ADMIN_`),
+  `AppConfig` (POCO: config.json + миграции в `MigrateKeyActions`; `Save()`
   остался на объекте, но persistence — за `IConfigStore`/`JsonConfigStore`; `LegacyLanguageConverter`
   — миграция старого формата языка), `AppPaths` (каталог данных и портативный режим XIC-34:
   чистая функция выбора под тестами; при read-only каталоге программы — откат в %APPDATA% с

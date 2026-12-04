@@ -118,6 +118,8 @@ public sealed class BatteryTab : SettingsPane
         var browse = ui.LinkButton("settings.browse", () =>
         {
             using var d = new OpenFileDialog { Filter = "WAV|*.wav", CheckFileExists = true };
+            // при «Защите администратора» диалог открылся бы в пустом профиле учётки процесса (XIC-114)
+            if (Config.SessionUser.Current.Foreign) d.InitialDirectory = Config.SessionUser.ProfileDir;
             if (d.ShowDialog(FindForm()) == DialogResult.OK)
             {
                 soundBox.Text = d.FileName;

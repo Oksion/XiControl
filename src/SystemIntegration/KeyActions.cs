@@ -127,7 +127,7 @@ public static class KeyActions
         else
         {
             int sp = command.IndexOf(' ');
-            if (sp > 0 && !fileExists(Environment.ExpandEnvironmentVariables(command)))
+            if (sp > 0 && !fileExists(Config.SessionUser.Expand(command)))
             { path = command[..sp]; args = command[(sp + 1)..].Trim(); }
             else path = command;
         }
@@ -140,16 +140,21 @@ public static class KeyActions
     {
         try
         {
-            path = Environment.ExpandEnvironmentVariables(path.Trim());
+            // %USERPROFILE% и компания — вошедшего человека, а не учётки процесса (XIC-114)
+            path = Config.SessionUser.Expand(path.Trim());
             // веб-ссылка — в браузер без нашего админского токена (аргументы у URL смысла не имеют);
             // права на передний план выдаём и здесь: клавиша — не ввод, без них окно уйдёт назад (XIC-90)
             if (ShellOpen.TryWebUrl(path, out _)) { GrantForeground(); ShellOpen.OpenUrl(path); return; }
-            var psi = new ProcessStartInfo(path) { UseShellExecute = true };
-            if (!string.IsNullOrWhiteSpace(args))
-                psi.Arguments = Environment.ExpandEnvironmentVariables(args);
-            if (File.Exists(path))
-                psi.WorkingDirectory = Path.GetDirectoryName(path);
+            args = string.IsNullOrWhiteSpace(args) ? null : Config.SessionUser.Expand(args);
+            string? dir = File.Exists(path) ? Path.GetDirectoryName(path) : null;
             GrantForeground();
+            // Процесс идёт от чужой учётки («Защита администратора»): прямой запуск поднял бы программу
+            // от ADMIN_<имя> в пустом профиле — свой мессенджер открылся бы «с нуля». Просим Explorer.
+            // При обычном UAC путь прежний: программа, как и раньше, наследует наш токен.
+            if (Config.SessionUser.Current.Foreign && ShellOpen.RunViaShell(path, args, dir)) return;
+            var psi = new ProcessStartInfo(path) { UseShellExecute = true };
+            if (args is not null) psi.Arguments = args;
+            if (dir is not null) psi.WorkingDirectory = dir;
             Process.Start(psi);
         }
         catch (Exception ex) { Log.Ex("KeyActions.Launch", ex); }

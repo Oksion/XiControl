@@ -16,13 +16,16 @@ public static class DarkPalette
 
 public static class Theme
 {
+    // Тема — вошедшего человека: у учётки процесса при «Защите администратора» свой куст с
+    // настройками по умолчанию (XIC-114)
+    private const string Personalize = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+
     /// <summary>true, если в Windows включена тёмная тема приложений.</summary>
     public static bool IsDark()
     {
         try
         {
-            using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
-                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            using var k = Config.SessionUser.OpenUserKey(Personalize);
             if (k?.GetValue("AppsUseLightTheme") is int v) return v == 0;
         }
         catch { /* нет ключа → считаем светлой */ }
@@ -34,8 +37,7 @@ public static class Theme
     {
         try
         {
-            using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
-                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            using var k = Config.SessionUser.OpenUserKey(Personalize);
             if (k?.GetValue("SystemUsesLightTheme") is int v) return v != 0;
         }
         catch { /* нет ключа → считаем тёмной */ }

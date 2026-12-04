@@ -18,7 +18,7 @@ public static class Sound
         {
             var path = string.IsNullOrWhiteSpace(customFile)
                 ? null
-                : Environment.ExpandEnvironmentVariables(customFile.Trim());
+                : Config.SessionUser.Expand(customFile.Trim()); // %USERPROFILE% — вошедшего человека (XIC-114)
 
             if (path is not null)
             {

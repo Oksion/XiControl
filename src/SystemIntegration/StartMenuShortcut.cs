@@ -19,8 +19,10 @@ public static class StartMenuShortcut
     public const string ShowArg = "--show";
 
     // имя файла не зависит от языка интерфейса: иначе смена языка осиротила бы ярлык
-    private static string LinkPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "XiControl.lnk");
+    // «Пуск» того, кто вошёл в систему, а не учётки процесса: при «Защите администратора» ярлык
+    // иначе ложился в профиль ADMIN_<имя>, и человек его не видел (XIC-114)
+    private const string LinkName = "XiControl.lnk";
+    private static string LinkPath => Path.Combine(Config.SessionUser.Programs, LinkName);
 
     private static readonly Guid CLSID_ShellLink = new("00021401-0000-0000-C000-000000000046");
     private const int MaxPath = 1024;
@@ -47,6 +49,7 @@ public static class StartMenuShortcut
     /// </summary>
     public static void RepairIfBroken()
     {
+        AdoptStray();
         if (Environment.ProcessPath is not { } exe || !Exists()) return;
         if (ReadLink(LinkPath)?.Target is not { Length: > 0 } target) return; // не разобрали — чужое не переписываем
 
@@ -64,6 +67,34 @@ public static class StartMenuShortcut
                   $"{target} — переписываю на текущий");
         try { Write(exe, LinkPath); }
         catch (Exception ex) { Log.Ex("StartMenuShortcut.Repair", ex); }
+    }
+
+    internal enum Stray { None, Move, Delete }
+
+    /// <summary>Что делать с ярлыком в профиле учётки процесса: у человека своего нет — переносим
+    /// (он ярлык ВКЛЮЧАЛ), есть — лишний просто убираем.</summary>
+    internal static Stray StrayAction(bool strayExists, bool ownExists)
+        => !strayExists ? Stray.None : ownExists ? Stray.Delete : Stray.Move;
+
+    // Версии до XIC-114 при «Защите администратора» клали ярлык в «Пуск» учётки процесса
+    private static void AdoptStray()
+    {
+        try
+        {
+            if (Config.SessionUser.ProcessPrograms is not { } dir) return;
+            string stray = Path.Combine(dir, LinkName);
+            var action = StrayAction(File.Exists(stray), Exists());
+            if (action == Stray.None) return;
+            if (action == Stray.Move)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(LinkPath)!);
+                File.Move(stray, LinkPath);
+            }
+            else File.Delete(stray);
+            Log.Write($"StartMenuShortcut: ярлык лежал в профиле учётки процесса ({stray}) — " +
+                      (action == Stray.Move ? $"перенесён в {LinkPath}" : "убран, у пользователя свой"));
+        }
+        catch (Exception ex) { Log.Ex("StartMenuShortcut.AdoptStray", ex); }
     }
 
     /// <summary>Пора ли переписать ярлык: цель пропала или старее нас. Дев-сборки в сверке версий

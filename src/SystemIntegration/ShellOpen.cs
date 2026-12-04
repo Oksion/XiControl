@@ -36,9 +36,20 @@ public static class ShellOpen
         return true;
     }
 
+    /// <summary>
+    /// Запустить программу/файл руками Explorer — от имени вошедшего человека и без наших прав.
+    /// Нужно, когда процесс идёт от чужой учётки («Защита администратора», XIC-114): прямой запуск
+    /// поднял бы программу в её пустом профиле. false — не вышло, зовущий откатывается на прямой запуск.
+    /// </summary>
+    public static bool RunViaShell(string file, string? args, string? workDir)
+    {
+        try { return ViaDesktopShell(file, args ?? "", workDir ?? ""); }
+        catch (Exception ex) { Log.Ex("ShellOpen.RunViaShell", ex); return false; }
+    }
+
     // Рабочий стол → его IShellBrowser → активный IShellView → фон папки (IShellFolderViewDual)
     // → .Application (IShellDispatch2) → ShellExecute. Всё исполняется в процессе Explorer.
-    private static bool ViaDesktopShell(string url)
+    private static bool ViaDesktopShell(string file, string args = "", string workDir = "")
     {
         if (Type.GetTypeFromCLSID(CLSID_ShellWindows) is not Type t
             || Activator.CreateInstance(t) is not IShellWindows windows)
@@ -54,7 +65,7 @@ public static class ShellOpen
             return false;
         // Explorer запускает браузер сам — без разрешения тот не выйдет на передний план
         if (GetWindowThreadProcessId(hwnd, out uint pid) != 0) AllowSetForegroundWindow(pid);
-        ((dynamic)folderView).Application.ShellExecute(url, "", "", "open", SW_SHOWNORMAL);
+        ((dynamic)folderView).Application.ShellExecute(file, args, workDir, "open", SW_SHOWNORMAL);
         return true;
     }
 

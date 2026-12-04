@@ -73,6 +73,100 @@ public static class SessionUser
         return s.Contains('%') ? fallback : s;
     }
 
+    // ── Реестр, папки оболочки и переменные владельца сеанса (XIC-114) ──────────────────────────
+    // HKCU, SpecialFolder и %USERPROFILE% у процесса — учётки процесса. Пока она же и сидит за
+    // ноутбуком, всё ниже — прозрачные обёртки над ними; при чужой учётке смотрим в куст и профиль
+    // владельца сеанса.
+
+    private const string ShellFolders = @"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders";
+
+    /// <summary>Путь ключа в HKEY_USERS для владельца сеанса; null — процесс и есть пользователь,
+    /// читать обычный HKCU.</summary>
+    internal static string? HivePath(Info user, string subKey) =>
+        user.Foreign ? $@"{user.Sid}\{subKey.TrimStart('\\')}" : null;
+
+    /// <summary>
+    /// Ключ «текущего пользователя» на чтение — того, кто вошёл в систему. Замена
+    /// <c>Registry.CurrentUser.OpenSubKey</c> во всём приложении. null — ключа нет; при чужой
+    /// учётке в её собственный куст НЕ откатываемся: там настройки по умолчанию, а не человека.
+    /// </summary>
+    public static RegistryKey? OpenUserKey(string subKey) =>
+        HivePath(Current, subKey) is { } path ? Registry.Users.OpenSubKey(path) : Registry.CurrentUser.OpenSubKey(subKey);
+
+    private static readonly Lazy<string?> OwnerProfile = new(() =>
+    {
+        try { return Current is { Foreign: true } u ? ProfileOf(u.Sid) : null; }
+        catch { return null; }
+    });
+
+    /// <summary>Каталог профиля владельца сеанса (<c>C:\Users\имя</c>).</summary>
+    public static string ProfileDir =>
+        OwnerProfile.Value ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    private static readonly Lazy<string> OwnerPrograms = new(() =>
+    {
+        string own = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+        try
+        {
+            if (Current is not { Foreign: true } u) return own;
+            using var key = Registry.Users.OpenSubKey($@"{u.Sid}\{ShellFolders}");
+            string? raw = key?.GetValue("Programs", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
+            return ExpandShellFolder(raw, UserVars(u, OwnerProfile.Value),
+                Path.Combine(u.AppData, "Microsoft", "Windows", "Start Menu", "Programs"));
+        }
+        catch { return own; }
+    });
+
+    /// <summary>Start Menu\Programs владельца сеанса — туда кладётся ярлык приложения.</summary>
+    public static string Programs => OwnerPrograms.Value;
+
+    /// <summary>Start Menu\Programs учётки процесса, если она чужая; иначе null. По нему ищется
+    /// ярлык, который версии до XIC-114 положили не в тот профиль.</summary>
+    public static string? ProcessPrograms =>
+        Current.Foreign ? Environment.GetFolderPath(Environment.SpecialFolder.Programs) : null;
+
+    /// <summary>
+    /// Раскрыть переменные среды в пути, который вписал человек (свой WAV, команда клавиши):
+    /// <c>%USERPROFILE%</c>, <c>%APPDATA%</c>, <c>%LOCALAPPDATA%</c> и <c>%USERNAME%</c> — его, а не
+    /// учётки процесса; остальное (<c>%ProgramFiles%</c>, <c>%SystemRoot%</c>) — средой процесса.
+    /// </summary>
+    public static string Expand(string text) =>
+        Environment.ExpandEnvironmentVariables(
+            Current is { Foreign: true } u ? Substitute(text, UserVars(u, OwnerProfile.Value)) : text);
+
+    /// <summary>Переменные владельца сеанса. Профиль не нашли — выводим его из %APPDATA%
+    /// (стандартная раскладка), не вышло и это — профильные переменные не подменяем.</summary>
+    internal static Dictionary<string, string> UserVars(Info user, string? profileDir)
+    {
+        var vars = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["APPDATA"] = user.AppData,
+            ["USERNAME"] = user.Name[(user.Name.LastIndexOf('\\') + 1)..],
+        };
+        if (string.IsNullOrWhiteSpace(profileDir)) return vars;
+        vars["USERPROFILE"] = profileDir;
+        vars["LOCALAPPDATA"] = Path.Combine(profileDir, "AppData", "Local");
+        return vars;
+    }
+
+    /// <summary>Подставить известные <c>%ИМЯ%</c> (без учёта регистра); незнакомые остаются как есть.</summary>
+    internal static string Substitute(string text, IReadOnlyDictionary<string, string> vars)
+    {
+        if (!text.Contains('%')) return text;
+        foreach (var (name, value) in vars)
+            text = text.Replace($"%{name}%", value, StringComparison.OrdinalIgnoreCase);
+        return text;
+    }
+
+    /// <summary>Значение из «User Shell Folders» чужого профиля → путь. Пусто или осталась
+    /// нераскрытая переменная → стандартное место <paramref name="fallback"/>.</summary>
+    internal static string ExpandShellFolder(string? raw, IReadOnlyDictionary<string, string> vars, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return fallback;
+        string s = Substitute(raw, vars);
+        return s.Contains('%') ? fallback : s;
+    }
+
     private static Info ResolveCurrent()
     {
         string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
@@ -95,16 +189,20 @@ public static class SessionUser
         catch { return Pick(procName, procSid, appData, null, null, null); } // любая неожиданность — как раньше
     }
 
-    private static string? AppDataOf(string sid)
+    private static string? ProfileOf(string sid)
     {
         string? profile = Registry.GetValue(
             $@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\{sid}",
             "ProfileImagePath", null) as string;
-        if (profile is not null) profile = Environment.ExpandEnvironmentVariables(profile); // там бывает %SystemDrive%
+        return profile is null ? null : Environment.ExpandEnvironmentVariables(profile); // там бывает %SystemDrive%
+    }
+
+    private static string? AppDataOf(string sid)
+    {
+        string? profile = ProfileOf(sid);
         string? shell = null;
         // куст вошедшего пользователя загружен, пока идёт его сеанс
-        using (var key = Registry.Users.OpenSubKey(
-                   $@"{sid}\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"))
+        using (var key = Registry.Users.OpenSubKey($@"{sid}\{ShellFolders}"))
             shell = key?.GetValue("AppData", null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
         string? dir = ExpandAppData(shell, profile);
         return dir is not null && Directory.Exists(dir) ? dir : null;
